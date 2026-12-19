@@ -1,8 +1,10 @@
 # RuzgarMC Launcher 2.0
 
-Kendi sunucun ve bilgisayarın için tasarlanmış modern Minecraft başlatıcısı. Koyu mor / neon cam arayüzü, tek tıkla oyun başlatma, **tüm Minecraft sürümlerinde mod kurulumu** (Fabric, Forge, Quilt, NeoForge — Modrinth üzerinden), **otomatik Java indirme** ve PC'lere kolay kurulum.
+Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft başlatıcısı. Koyu mor / neon cam arayüzü, tek tıkla oyun başlatma, **tüm Minecraft sürümlerinde mod kurulumu** (Fabric, Forge, Quilt, NeoForge — Modrinth üzerinden), **otomatik Java indirme**, PC'lere kolay kurulum ve Android için Fold Craft Launcher tabanlı beta APK.
 
 > Windows için hazır **kurulum dosyası** (`RuzgarMC-Setup-2.0.0.exe`) Python istemez. Kaynak koddan çalıştırmak için tek gereksinim Python 3'tür (ekstra paket gerekmez). Java, oyun dosyaları, kütüphaneler ve varlıklar ilk başlatmada bu bilgisayara otomatik indirilir.
+>
+> **Android (beta):** Telefon ve tabletler için `RuzgarMC-Android-2.0.0-arm64.apk` (165 MB) — Android 8.0+, arm64-v8a. Ayrıntılar: [Android (beta)](#android-beta).
 
 ---
 
@@ -20,6 +22,7 @@ Kendi sunucun ve bilgisayarın için tasarlanmış modern Minecraft başlatıcı
 - **Ayarlar** — Genel, Görünüm, Hesap (çevrimdışı nick), Güncellemeler (GitHub Releases kontrolü), Oyun (RAM, çözünürlük, Java), Ağ (eşzamanlı indirme), **Depolama** (önbellek / natives / günlük temizliği, önbellek sınırı), Gizlilik, Yapay Zekâ (akıllı öneriler), Hakkında.
 - **Güncelleme kontrolü** — GitHub deposu adresini girdikten sonra yeni sürüm etiketlerini (release) kontrol eder.
 - **Bağımlılıksız** — Yalnızca Python standart kütüphanesi + HTML/CSS/JS. `pip install` yok, derleme adımı yok.
+- **Android (beta)** — [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher) tabanlı, RuzgarMC adı / simgesi / mor temasıyla yeniden markalanmış ayrı APK (`RuzgarMC-Android-2.0.0-arm64.apk`). Sürüm yönetimi, Java çalışma zamanları, mod kurulumu ve oyunu başlatma FCL çekirdeğinden gelir; PC sürümündeki Python arayüzü Android'de yoktur.
 
 ---
 
@@ -49,6 +52,17 @@ chmod +x RuzgarMC.sh
 # veya
 python3 ruzgarmc.py
 ```
+
+### Android (beta)
+
+**Hazır APK:** GitHub Releases sayfasından **`RuzgarMC-Android-2.0.0-arm64.apk`** (165 MB) dosyasını indir; telefonda bilinmeyen kaynaklardan yükleme iznini ver ve kur. Gereksinim: Android 8.0 (API 26) veya üzeri, arm64-v8a (64-bit) cihaz.
+
+RuzgarMC Android, [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher) (FCL) projesinin **GPL-3.0** lisanslı bir çatalıdır: uygulama adı **RuzgarMC**, sürümü `2.0.0` (versionCode `20000`), simgeleri, logosu ve mor tema renkleri RuzgarMC markasına göre değiştirilmiştir. Sürüm indirme, Java çalışma zamanları (8 / 17 / 21 / 25), mod yönetimi, kontrol düzeni ve oyunu başlatma FCL'nin Amethyst / HMCL çekirdeği tarafından yapılır. PC sürümündeki Python tabanlı arayüz ve özellik seti Android'de yoktur; Android arayüzü FCL arayüzüdür.
+
+- Kaynak kod: https://github.com/ruzgar-pixel/RuzgarMC-Android
+- Paket adı: `com.tungsten.fcl.debug` — ilk beta, hata ayıklama (debug) anahtarıyla imzalanmıştır
+- APK: 173.256.965 bayt (165 MB), yalnızca `arm64-v8a`; FCL'nin GitHub Actions matrisi `all`, `arm`, `x86`, `x86_64` mimarilerini de derleyebilir
+- Yeniden derleme: `RuzgarMC-Android` deposunda **Actions → Build → Run workflow** (`assemblefordebug`); çıktı `FCL-fordebug-2.0.0-<abi>.apk` olarak artifact'e yüklenir
 
 ### Komut satırı seçenekleri
 
@@ -187,9 +201,9 @@ Başka bir bilgisayara kurmak için Releases sayfasından `RuzgarMC-Setup-2.0.0.
 
 ### Tanıtım ve indirme sitesi (GitHub Pages + Google)
 
-`docs/` klasöründe bağımsız (derleme gerektirmeyen) bir **tanıtım ve indirme sitesi** hazır: koyu mor / neon cam tasarım, gerçek launcher ekran görüntüleri ve büyütme (lightbox), özellik kartları, kurulum / taşınabilir indirme kartları, 3 adımlık kurulum, SSS, mobil uyumlu menü, SEO etiketleri (description, canonical, Open Graph, Twitter kartı, JSON-LD `SoftwareApplication`), `sitemap.xml`, `robots.txt` ve `404.html`. Tüm indirme düğmeleri **GitHub Releases** üzerindeki dosyalara doğrudan bağlanır.
+`docs/` klasöründe bağımsız (derleme gerektirmeyen) bir **tanıtım ve indirme sitesi** hazır: koyu mor / neon cam tasarım, gerçek launcher ekran görüntüleri ve büyütme (lightbox), özellik kartları, kurulum / taşınabilir / Android APK indirme kartları, 3 adımlık kurulum, SSS, mobil uyumlu menü, SEO etiketleri (description, canonical, Open Graph, Twitter kartı, JSON-LD `SoftwareApplication`), `sitemap.xml`, `robots.txt` ve `404.html`. Tüm indirme düğmeleri **GitHub Releases** üzerindeki dosyalara doğrudan bağlanır.
 
-> RuzgarMC bir **masaüstü uygulamasıdır**; web sitesi (GitHub Pages vb.) üzerinden tarayıcıda çalıştırılamaz. Çünkü launcher bilgisayarında yerel bir Python sunucusu çalıştırır, dosya sistemine erişir, Java ve Minecraft süreçlerini başlatır; tarayıcı sayfası bunları yapamaz. Site yalnızca tanıtım ve indirme sayfasıdır; kullanıcılar launcher'ı indirmek için yine `RuzgarMC-Setup-2.0.0.exe` (veya taşınabilir ZIP) dosyasını indirir.
+> RuzgarMC'nin PC sürümü bir **masaüstü uygulamasıdır**; web sitesi (GitHub Pages vb.) üzerinden tarayıcıda çalıştırılamaz. Çünkü launcher bilgisayarında yerel bir Python sunucusu çalıştırır, dosya sistemine erişir, Java ve Minecraft süreçlerini başlatır; tarayıcı sayfası bunları yapamaz. Site yalnızca tanıtım ve indirme sayfasıdır; kullanıcılar PC için `RuzgarMC-Setup-2.0.0.exe` (veya taşınabilir ZIP), Android için ise `RuzgarMC-Android-2.0.0-arm64.apk` dosyasını indirir. Android APK'sı FCL tabanlı ayrı bir uygulamadır.
 
 **1) Site bağlantılarını kendi GitHub hesabına göre ayarla.** `docs/` içindeki dosyalar önce yer tutucu (`KULLANICI_ADIN`, `kullaniciadin`) ve `v2.0.0` sürümüyle gelir. Tek komutla hepsini gerçek adreslere çevir:
 
@@ -233,7 +247,8 @@ Aşağıdaki kombinasyonlar gerçek indirme + oyun başlatma ile test edilmişti
 - **NeoForge 21.1.x** (Minecraft 1.21.1; otomatik Java 21)
 - **Sürüm değiştirme** — Fabric **1.21.1** örneği Örnek Ayarları'ndan **1.20.1**'e çevrilip kaydedildi; eski modlar otomatik devre dışı bırakıldı ve oyun yeni sürümle başarıyla başlatıldı.
 - **Sürüm listesi** — Örnek oluşturma ve Örnek Ayarları açılır listesinde 936 resmi sürümün tamamı (1.21.11, 1.20.1 dâhil) doğrulandı; Sürümler sayfası tüm sürümleri tek listede gösterir. Ana sayfadaki "son oynama" zamanı da doğru tarihle gösterilir.
-- **Tanıtım sitesi (`docs/`)** — 1440×900 masaüstü ve 390×844 mobil görünümde 24 otomatik kontrol geçti: başlık/meta/canonical/OG/JSON-LD, tüm görseller ve tembel yükleme, yerel bağlantılar, indirme bağlantıları, galeri lightbox'ı, SSS akordeonu, mobil menü, 404 sayfası, yatay taşma yok, konsol hatası yok. `tools/configure_site.py` farklı kullanıcı / depo / sürüm ve kullanıcı sitesi (`kullanici.github.io`) senaryolarıyla test edildi.
+- **Tanıtım sitesi (`docs/`)** — 1440×900 masaüstü ve 390×844 mobil görünümde 24 otomatik kontrol geçti: başlık/meta/canonical/OG/JSON-LD, tüm görseller ve tembel yükleme, yerel bağlantılar, indirme bağlantıları, galeri lightbox'ı, SSS akordeonu, mobil menü, 404 sayfası, yatay taşma yok, konsol hatası yok. `tools/configure_site.py` farklı kullanıcı / depo / sürüm ve kullanıcı sitesi (`kullanici.github.io`) senaryolarıyla test edildi. Android APK indirme kartı ve bağlantıları eklendikten sonra site kontrolleri yenilendi.
+- **Android APK (beta)** — `ruzgar-pixel/RuzgarMC-Android` çatalında uygulama adı `RuzgarMC`, `versionCode 20000` / `versionName 2.0.0`, RuzgarMC ikonları (legacy, adaptive foreground, round ve `img_app.png`) ve mor tema renkleriyle GitHub Actions `Build` akışı 5 mimari (`all`, `arm`, `arm64`, `x86`, `x86_64`) için başarıyla tamamlandı. `RuzgarMC-Android-2.0.0-arm64.apk` (173.256.965 bayt ≈ 165 MB, 1462 girdi, yalnızca `arm64-v8a`, imzalı) Releases'e yüklendi; APK içindeki uygulama adı (`RuzgarMC`), paket adı (`com.tungsten.fcl.debug`) ve marka ikonları doğrulandı. Fiziksel cihaz veya emülatörde oyun başlatma testi bu ortamda yapılamadı (Android cihaz/emülatör yok).
 
 Quilt ve diğer Minecraft / yükleyici sürümleri de aynı mekanizmaları kullanır; ancak bu sürümde ayrıca tek tek başlatma testinden geçirilmemiştir.
 
@@ -251,6 +266,8 @@ Quilt ve diğer Minecraft / yükleyici sürümleri de aynı mekanizmaları kulla
 | Mod aramada sonuç yok | Mod o sürüm/yükleyici için yayınlanmamış olabilir; farklı sürüm veya yükleyiciyle (ör. Fabric) dene. |
 | "Aktif indirme varken temizlik yapılamaz" | Ayarlar → Depolama'daki temizliği tüm indirmeler bittikten sonra yap. |
 | İndirmeler yavaş / kopuyor | Ayarlar → Ağ'dan eşzamanlı indirme sayısını düşür (ör. 4). Yarım kalan dosyalar sonraki denemede devam eder. |
+| Android: "Uygulama yüklenemedi" | APK yalnızca `arm64-v8a` (64-bit ARM) içindir. Telefon ayarlarından bu kaynağa bilinmeyen uygulama yükleme iznini ver; APK'nın indiği dosyanın `RuzgarMC-Android-2.0.0-arm64.apk` olduğundan emin ol. |
+| Android: oyun açılmıyor / siyah ekran | RuzgarMC Android'de oyun başlatma FCL tarafından yapılır; FCL ayarlarından renderer (GL4ES / VirGL / Zink / MobileGlues) ve cihaz sürücüsü seçeneklerini dene, FCL belgelerine ve günlüklere bak. |
 
 Tanılama bilgilerini **Ayarlar → Gizlilik ve Veriler → Tanılama bilgilerini kopyala** ile alıp hata bildirimlerine ekleyebilirsin.
 
@@ -290,6 +307,7 @@ docs/                 Tanıtım ve indirme sitesi (GitHub Pages: main /docs)
 tools/
 └── configure_site.py Kullanıcı adı / depo / sürüm bağlantılarını siteye işler
 .github/workflows/release.yml   Etiketlenince exe + setup.exe + portable zip üretip Releases'e yükler
+ruzgar-pixel/RuzgarMC-Android  Ayrı depo: Android APK (Fold Craft Launcher çatalı, GPL-3.0)
 ```
 
 ### Yerel API (özet)
@@ -301,5 +319,7 @@ Arayüz aynı sunucudaki `/api/*` uçlarını kullanır: `bootstrap`, `jobs`, `v
 ## Lisans ve Yasal Not
 
 Bu proje **MIT Lisansı** ile yayınlanmıştır — ayrıntılar için [LICENSE](LICENSE).
+
+Android sürümü (`ruzgar-pixel/RuzgarMC-Android`), **GNU GPL-3.0** lisanslı [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher) projesinin çatalıdır ve GPL-3.0 altında dağıtılır; kaynak kodu aynı depoda herkese açıktır. FCL, HMCL, Amethyst-Android ve diğer üçüncü taraf bileşenlerin telif ve lisans bildirimleri ilgili depoda korunmaktadır. Android APK'sı FCL ekosisteminin oyun başlatma yığınını kullanır; RuzgarMC adı, simgeleri ve tema renkleri bu projeye özeldir.
 
 Minecraft, Mojang Studios'un ticari markasıdır. Bu proje Mojang veya Microsoft ile bağlantılı değildir. Oyun dosyaları Mojang'ın resmi sunucularından, modlar Modrinth'ten, yükleyiciler Fabric / QuiltMC / Forge / NeoForged ekiplerinin resmi kaynaklarından indirilir. Çevrimdışı (offline) hesap desteği yalnızca kendi sunucun ve yerel kullanım içindir.

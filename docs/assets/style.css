@@ -355,6 +355,7 @@ code {
   gap: 13px;
   margin-bottom: 18px;
 }
+.hero-actions .btn { flex: 1 1 auto; }
 .hero-links {
   display: flex;
   flex-wrap: wrap;
@@ -727,6 +728,22 @@ figcaption b { color: #f1ecff; font-weight: 700; }
 }
 .dl-ic .ic { width: 25px; height: 25px; }
 .dl-ic.purple { background: rgba(192, 132, 252, 0.12); border-color: rgba(192, 132, 252, 0.32); color: #d6b8ff; }
+.dl-ic.green { background: rgba(52, 211, 153, 0.11); border-color: rgba(52, 211, 153, 0.32); color: #6ee7b7; }
+.dl-pill {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f3e8ff;
+  background: rgba(192, 132, 252, 0.2);
+  border: 1px solid rgba(192, 132, 252, 0.42);
+}
 .dl-head h3 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 3px; }
 .dl-file { font-family: var(--mono); font-size: 12.5px; color: #a29abf; }
 .dl-desc { color: var(--muted); font-size: 0.96rem; line-height: 1.65; margin-bottom: 18px; }
@@ -753,6 +770,30 @@ figcaption b { color: #f1ecff; font-weight: 700; }
   color: #938ab0;
 }
 .dl-note .ic { width: 15px; height: 15px; margin-top: 1px; color: #8deefb; }
+
+/* Android indirme kartı */
+.dl-android {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+  gap: 24px 34px;
+  align-items: center;
+  border-color: rgba(192, 132, 252, 0.32);
+  background:
+    radial-gradient(560px 240px at 0% 0%, rgba(168, 85, 247, 0.17), transparent 72%),
+    linear-gradient(165deg, rgba(24, 17, 42, 0.9), rgba(13, 9, 24, 0.84));
+}
+.dl-android .dl-desc { margin-bottom: 16px; }
+.dl-android-cta { display: flex; flex-direction: column; align-items: stretch; }
+.dl-android-cta .dl-note { margin-top: 12px; }
+.check-list-cols {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 22px;
+  margin-bottom: 0;
+}
+.text-link { color: var(--accent); text-decoration: none; }
+.text-link:hover { text-decoration: underline; }
+.check-list .text-link { color: var(--accent); }
 
 .req-bar {
   display: flex;
@@ -862,6 +903,7 @@ figcaption b { color: #f1ecff; font-weight: 700; }
   text-align: left;
 }
 .steps-note .ic { width: 17px; height: 17px; color: var(--accent); margin-top: 2px; }
+.steps-note + .steps-note { margin-top: 12px; }
 
 /* SSS */
 .faq { max-width: 840px; margin: 0 auto; }
@@ -1096,6 +1138,7 @@ html.js .reveal.in { opacity: 1; transform: none; }
   .section { padding: 72px 0; }
   .section-head { margin-bottom: 36px; }
   .dl-grid { grid-template-columns: 1fr; }
+  .dl-android { grid-template-columns: 1fr; }
   .steps { grid-template-columns: 1fr; }
   .gallery-grid { grid-template-columns: 1fr; }
   .cta-band { padding: 44px 22px; }
@@ -1116,6 +1159,7 @@ html.js .reveal.in { opacity: 1; transform: none; }
   .feature-card { padding: 22px 20px; }
   .dl-card { padding: 26px 20px 22px; }
   .dl-badge { left: 20px; }
+  .check-list-cols { grid-template-columns: 1fr; }
   .req-bar { flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; }
   .faq summary { padding: 16px 54px 16px 18px; font-size: 0.96rem; }
   .faq-a { padding: 0 18px 18px; }
