@@ -64,6 +64,16 @@ RuzgarMC Android, [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLau
 - APK: 173.256.965 bayt (165 MB), yalnızca `arm64-v8a`; FCL'nin GitHub Actions matrisi `all`, `arm`, `x86`, `x86_64` mimarilerini de derleyebilir
 - Yeniden derleme: `RuzgarMC-Android` deposunda **Actions → Build → Run workflow** (`assemblefordebug`); çıktı `FCL-fordebug-2.0.0-<abi>.apk` olarak artifact'e yüklenir
 
+**Oyun içi kontroller (FCL kontrol sistemi):**
+
+- **Yürüme:** Sol altta 4 yönlü D-pad (▲ ▼ ◀ ▶ = W / S / A / D); eğilme `Shift`, iki kez yukarı veya ileri kilit ile koşma. Analog joystick istenirse `Direction Controller Styles` içinden `Rocker` tipi seçilebilir.
+- **Tıklama:** Sağ tarafta `×` = sol tık (saldırı / kırma / blok koyma), `○` = sağ tık (kullan / etkileşim), `■` = zıplama (`Space`). Ayrıca `E` envanter, `Q` eşya atma, `▼` eğilme, `Esc`, `F3`, `T` sohbet, `Input`, `Enter`, `BackSp` butonları vardır.
+- **Konum ve boyut:** Oyun içinde yüzen RuzgarMC simgesine dokun → sol panel → **Edit Mode**; kontrolü seçip sürükleyerek taşı, köşe tutamaklarından büyüt/küçült. `Auto Fit Position` ve `Snap to Adjacent Controls Only` hizalama için; `Add Button` / `Add Direction Controller` yeni tuş eklemek için.
+- **Şeffaflık:** Sol paneldeki **Controls Opacity** kaydırıcısı tüm kontrolleri %10–100 arasında saydamlaştırır. Ayrıca `Button Styles` / `Direction Controller Styles` içindeki renk seçicide alfa kanalı vardır; dolgu, çizgi ve yazı rengi ayrı ayrı saydam yapılabilir.
+- **Fare ve performans (sağ panel):** `Mouse` bölümünde Click/Slide modu, hassasiyet ve imleç boyutu; `Debug` bölümünde `Sustained Performance Mode`, `Show FPS`, `Force Resolution Size` ayarları bulunur.
+
+**Chunk / performans optimizasyonu:** FCL çekirdeğinde tek tuşlu bir "chunk optimizasyonu" anahtarı yoktur. Bunun yerine sürüm ayarlarından **OpenGL Implementation** (varsayılan `Krypton Wrapper`; diğerleri `MobileGlues`, `Kopper Zink`, `VGPU`, `Holy GL4ES`) ve bellek miktarı seçilir; Fabric kurulu sürümlere launcher içindeki Modrinth / CurseForge indirme sayfasının **Optimization** kategorisinden Sodium, Lithium, FerriteCore, ImmediatelyFast (chunk üretimi için C2ME) kurulabilir. Oyun içi video ayarlarında Render Distance ve Simulation Distance düşürülmeli, Graphics `Fast`, Particles `Minimal`, Mipmap `0–1` yapılmalı ve shader kapatılmalıdır. Sodium/Embeddium, `GL4ES` ve `VGPU` ile uyumsuz olabilir; bu durumda `MobileGlues`, `Krypton Wrapper` veya `Kopper Zink` kullanılmalıdır.
+
 ### Komut satırı seçenekleri
 
 ```text
