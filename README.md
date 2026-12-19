@@ -2,7 +2,7 @@
 
 Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft başlatıcısı. Koyu mor / neon cam arayüzü, tek tıkla oyun başlatma, **tüm Minecraft sürümlerinde mod kurulumu** (Fabric, Forge, Quilt, NeoForge — Modrinth üzerinden), **otomatik Java indirme**, Windows ve macOS (Apple Silicon / Intel) için masaüstü paketleri, Android için Fold Craft Launcher tabanlı beta APK ve iPhone / iPad için Amethyst tabanlı beta IPA.
 
-> Windows için hazır **kurulum dosyası** (`RuzgarMC-Setup-2.0.0.exe`) Python istemez. Kaynak koddan çalıştırmak için tek gereksinim Python 3'tür (ekstra paket gerekmez). Java, oyun dosyaları, kütüphaneler ve varlıklar ilk başlatmada bu bilgisayara otomatik indirilir.
+> Windows için hazır **kurulum dosyası** (`RuzgarMC-Setup-2.1.0.exe`) Python istemez. Kaynak koddan çalıştırmak için tek gereksinim Python 3'tür (ekstra paket gerekmez). Java, oyun dosyaları, kütüphaneler ve varlıklar ilk başlatmada bu bilgisayara otomatik indirilir.
 >
 > **macOS (beta):** `RuzgarMC-macOS-arm64-2.0.0.zip` (Apple Silicon) ve `RuzgarMC-macOS-x86_64-2.0.0.zip` (Intel) — imzasız `.app` paketleri. Ayrıntılar: [macOS (beta)](#macos-beta).
 >
@@ -38,9 +38,9 @@ Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft b
 
 ### Windows
 
-**Hazır kurulum (önerilen):** GitHub **Releases** sayfasından `RuzgarMC-Setup-2.0.0.exe` dosyasını indir, çift tıkla, **Kur** de. Kurulum Python gerektirmez; masaüstü ve başlat menüsü kısayolu oluşturur, sonunda launcher'ı açar. Kaldırma: **Ayarlar → Uygulamalar → RuzgarMC → Kaldır**. Oyun dosyaların ve modların (`%APPDATA%\.ruzgarmc`) kaldırmada silinmez.
+**Hazır kurulum (önerilen):** GitHub **Releases** sayfasından `RuzgarMC-Setup-2.1.0.exe` dosyasını indir, çift tıkla, **Kur** de. Kurulum Python gerektirmez; masaüstü ve başlat menüsü kısayolu oluşturur, sonunda launcher'ı açar. Kaldırma: **Ayarlar → Uygulamalar → RuzgarMC → Kaldır**. Oyun dosyaların ve modların (`%APPDATA%\.ruzgarmc`) kaldırmada silinmez.
 
-**Taşınabilir sürüm:** `RuzgarMC-Portable-2.0.0.zip` dosyasını indir, bir klasöre çıkar, içindeki `RuzgarMC.exe` dosyasına çift tıkla. Kurulum ve Python gerekmez.
+**Taşınabilir sürüm:** `RuzgarMC-Portable-2.1.0.zip` dosyasını indir, bir klasöre çıkar, içindeki `RuzgarMC.exe` dosyasına çift tıkla. Kurulum ve Python gerekmez.
 
 **Kaynak koddan çalıştırma:** Bu klasördeki **`RuzgarMC.bat`** dosyasına çift tıkla. Python kurulu değilse betik sana **winget ile tek tuşla kurulum** önerir (veya python.org indirme sayfasını açar). Kurulumdan sonra `RuzgarMC.bat` dosyasına tekrar çift tıkla.
 
@@ -230,10 +230,10 @@ Kurulum dosyasını kendi bilgisayarında üretmek için (Windows, Python + Inno
 python -m pip install pyinstaller pillow
 python installer\make_icon.py
 python -m PyInstaller --noconfirm RuzgarMC.spec
-"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=2.0.0 installer\RuzgarMC.iss
+"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=2.1.0 installer\RuzgarMC.iss
 ```
 
-Çıktılar `dist\` klasöründe olur: `RuzgarMC.exe`, `RuzgarMC-Setup-2.0.0.exe`.
+Çıktılar `dist\` klasöründe olur: `RuzgarMC.exe`, `RuzgarMC-Setup-2.1.0.exe`.
 
 ### 3) Uygulamaya depo adresini yaz
 
@@ -247,13 +247,13 @@ https://github.com/KULLANICI_ADIN/ruzgarmc
 
 ### PC'lere kurulum
 
-Başka bir bilgisayara kurmak için Releases sayfasından `RuzgarMC-Setup-2.0.0.exe` dosyasını indir ve çift tıkla. Python, Java veya ek bir şey kurmana gerek yoktur; kurulum bittikten sonra RuzgarMC açılır, gerekli Java ve oyun dosyalarını kendisi indirir. Kurulum yönetici yetkisi istemez (kullanıcı klasörüne kurulur); istersen kurulum sihirbazında "bu bilgisayardaki tüm kullanıcılar için" seçeneğini de açabilirsin.
+Başka bir bilgisayara kurmak için Releases sayfasından `RuzgarMC-Setup-2.1.0.exe` dosyasını indir ve çift tıkla. Python, Java veya ek bir şey kurmana gerek yoktur; kurulum bittikten sonra RuzgarMC açılır, gerekli Java ve oyun dosyalarını kendisi indirir. Kurulum yönetici yetkisi istemez (kullanıcı klasörüne kurulur); istersen kurulum sihirbazında "bu bilgisayardaki tüm kullanıcılar için" seçeneğini de açabilirsin.
 
 ### Tanıtım ve indirme sitesi (GitHub Pages + Google)
 
 `docs/` klasöründe bağımsız (derleme gerektirmeyen) bir **tanıtım ve indirme sitesi** hazır: koyu mor / neon cam tasarım, gerçek launcher ekran görüntüleri ve büyütme (lightbox), özellik kartları, Windows kurulum / taşınabilir, macOS (arm64 / x86_64), Android APK ve iOS (IPA / TrollStore TIPA) indirme kartları, 3 adımlık kurulum, SSS, mobil uyumlu menü, SEO etiketleri (description, canonical, Open Graph, Twitter kartı, JSON-LD `SoftwareApplication`), `sitemap.xml`, `robots.txt` ve `404.html`. Tüm indirme düğmeleri **GitHub Releases** üzerindeki dosyalara doğrudan bağlanır.
 
-> RuzgarMC'nin PC sürümü bir **masaüstü uygulamasıdır**; web sitesi (GitHub Pages vb.) üzerinden tarayıcıda çalıştırılamaz. Çünkü launcher bilgisayarında yerel bir Python sunucusu çalıştırır, dosya sistemine erişir, Java ve Minecraft süreçlerini başlatır; tarayıcı sayfası bunları yapamaz. Site yalnızca tanıtım ve indirme sayfasıdır; kullanıcılar Windows için `RuzgarMC-Setup-2.0.0.exe` (veya taşınabilir ZIP), macOS için `RuzgarMC-macOS-arm64-2.0.0.zip` / `RuzgarMC-macOS-x86_64-2.0.0.zip`, Android için `RuzgarMC-Android-2.0.0-arm64.apk`, iPhone / iPad için ise `RuzgarMC-iOS-2.0.0.ipa` ya da `RuzgarMC-iOS-2.0.0-trollstore.tipa` dosyasını indirir. Android APK'sı FCL, iOS IPA'sı Amethyst tabanlı ayrı uygulamalardır.
+> RuzgarMC'nin PC sürümü bir **masaüstü uygulamasıdır**; web sitesi (GitHub Pages vb.) üzerinden tarayıcıda çalıştırılamaz. Çünkü launcher bilgisayarında yerel bir Python sunucusu çalıştırır, dosya sistemine erişir, Java ve Minecraft süreçlerini başlatır; tarayıcı sayfası bunları yapamaz. Site yalnızca tanıtım ve indirme sayfasıdır; kullanıcılar Windows için `RuzgarMC-Setup-2.1.0.exe` (veya taşınabilir ZIP), macOS için `RuzgarMC-macOS-arm64-2.0.0.zip` / `RuzgarMC-macOS-x86_64-2.0.0.zip`, Android için `RuzgarMC-Android-2.0.0-arm64.apk`, iPhone / iPad için ise `RuzgarMC-iOS-2.0.0.ipa` ya da `RuzgarMC-iOS-2.0.0-trollstore.tipa` dosyasını indirir. Android APK'sı FCL, iOS IPA'sı Amethyst tabanlı ayrı uygulamalardır.
 
 **1) Site bağlantılarını kendi GitHub hesabına göre ayarla.** `docs/` içindeki dosyalar önce yer tutucu (`KULLANICI_ADIN`, `kullaniciadin`) ve `v2.0.0` sürümüyle gelir. Tek komutla hepsini gerçek adreslere çevir:
 
