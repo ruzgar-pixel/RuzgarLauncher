@@ -66,7 +66,7 @@ RuzgarMC Android, [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLau
 
 **Oyun içi kontroller (FCL kontrol sistemi):**
 
-- **Yürüme:** Sol altta 4 yönlü D-pad (▲ ▼ ◀ ▶ = W / S / A / D); eğilme `Shift`, iki kez yukarı veya ileri kilit ile koşma. Analog joystick istenirse `Direction Controller Styles` içinden `Rocker` tipi seçilebilir.
+- **Yürüme:** Sol altta 4 yönlü D-pad (▲ ▼ ◀ ▶ = W / S / A / D) ve eğilme için `Shift`; koşma için yön kontrolcüsünün düzenleyicisinden `Swipe Sprint` veya `Can Lock` açılabilir. Analog joystick istenirse `Direction Controller Styles` içinden `Rocker` tipi seçilebilir.
 - **Tıklama:** Sağ tarafta `×` = sol tık (saldırı / kırma / blok koyma), `○` = sağ tık (kullan / etkileşim), `■` = zıplama (`Space`). Ayrıca `E` envanter, `Q` eşya atma, `▼` eğilme, `Esc`, `F3`, `T` sohbet, `Input`, `Enter`, `BackSp` butonları vardır.
 - **Konum ve boyut:** Oyun içinde yüzen RuzgarMC simgesine dokun → sol panel → **Edit Mode**; kontrolü seçip sürükleyerek taşı, köşe tutamaklarından büyüt/küçült. `Auto Fit Position` ve `Snap to Adjacent Controls Only` hizalama için; `Add Button` / `Add Direction Controller` yeni tuş eklemek için.
 - **Şeffaflık:** Sol paneldeki **Controls Opacity** kaydırıcısı tüm kontrolleri %10–100 arasında saydamlaştırır. Ayrıca `Button Styles` / `Direction Controller Styles` içindeki renk seçicide alfa kanalı vardır; dolgu, çizgi ve yazı rengi ayrı ayrı saydam yapılabilir.
