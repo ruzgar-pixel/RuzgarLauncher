@@ -60,7 +60,7 @@ def main():
     img.save(OUT, format="ICO", sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (24, 24), (16, 16)])
     png = HERE / "RuzgarMC.png"
     img.save(png, format="PNG")
-    print("ikon yazıldı:", OUT, OUT.stat().st_size, "bayt")
+    print("icon written:", OUT, OUT.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":
