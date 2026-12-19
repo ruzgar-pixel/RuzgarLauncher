@@ -1,0 +1,113 @@
+name: macOS Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+          - runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Bağımlılıkları kur
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller pillow
+
+      - name: Sürüm ve mimariyi belirle
+        id: ver
+        shell: bash
+        run: |
+          ref="${{ github.ref_name }}"
+          if [[ "$ref" == v* ]]; then
+            ver="${ref#v}"
+          else
+            ver="$(python -c 'import ruzgarmc_engine as e; print(e.VERSION)')"
+          fi
+          arch="$(uname -m)"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "arch=$arch" >> "$GITHUB_OUTPUT"
+          echo "Sürüm: $ver | Mimari: $arch"
+
+      - name: macOS ikonu üret (.icns)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="installer/RuzgarMC.png"
+          ICONSET="build/RuzgarMC.iconset"
+          rm -rf "$ICONSET"
+          mkdir -p "$ICONSET"
+          for spec in \
+            "16 icon_16x16.png" "32 icon_16x16@2x.png" \
+            "32 icon_32x32.png" "64 icon_32x32@2x.png" \
+            "128 icon_128x128.png" "256 icon_128x128@2x.png" \
+            "256 icon_256x256.png" "512 icon_256x256@2x.png" \
+            "512 icon_512x512.png" "1024 icon_512x512@2x.png"; do
+            set -- $spec
+            sips -z "$1" "$1" "$SRC" --out "$ICONSET/$2" >/dev/null
+          done
+          iconutil -c icns "$ICONSET" -o installer/RuzgarMC.icns
+          ls -l installer/RuzgarMC.icns
+
+      - name: RuzgarMC.app derle (Python gerekmez)
+        run: python -m PyInstaller --noconfirm --clean RuzgarMC.spec
+
+      - name: Ad-hoc imzala ve doğrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d dist/RuzgarMC.app
+          codesign --force --deep --sign - dist/RuzgarMC.app
+          codesign --verify --deep --strict --verbose=2 dist/RuzgarMC.app
+          plutil -p dist/RuzgarMC.app/Contents/Info.plist | head -30
+          file dist/RuzgarMC.app/Contents/MacOS/RuzgarMC
+
+      - name: Zip paketi oluştur
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="${{ steps.ver.outputs.version }}"
+          arch="${{ steps.ver.outputs.arch }}"
+          pkg="RuzgarMC-macOS-$arch-$ver"
+          rm -rf "dist/$pkg"
+          mkdir -p "dist/$pkg"
+          cp -R dist/RuzgarMC.app "dist/$pkg/"
+          cp README.md LICENSE "dist/$pkg/"
+          ditto -c -k --sequesterRsrc --keepParent "dist/$pkg" "dist/$pkg.zip"
+          ls -lh dist/*.zip
+
+      - name: Derleme çıktısını sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuzgarMC-macOS-${{ steps.ver.outputs.arch }}-${{ steps.ver.outputs.version }}
+          path: dist/RuzgarMC-macOS-*.zip
+          if-no-files-found: error
+
+      - name: GitHub Releases sayfasına yükle
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/RuzgarMC-macOS-*.zip
+          fail_on_unmatched_files: true
