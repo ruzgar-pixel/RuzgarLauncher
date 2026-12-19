@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RuzgarMC - Mod yöneticisi (Modrinth API)
-========================================
-Tüm Minecraft sürümleri ve Fabric / Forge / Quilt / NeoForge için
-Modrinth üzerinden mod arar, bağımlılıklarıyla birlikte indirir.
+RuzgarMC - İçerik yöneticisi (Modrinth API)
+===========================================
+Mod, mod paketi, kaynak paketi, shader, veri paketi ve eklentileri
+Modrinth üzerinden arar, indirir ve örnek/sunucu klasörlerinde yönetir.
 """
 import json
+import os
+import re
+import shutil
 import time
 from pathlib import Path
 from urllib.parse import urlencode
@@ -20,6 +23,45 @@ MODRINTH_LOADER = {
     "quilt": "quilt",
     "forge": "forge",
     "neoforge": "neoforge",
+}
+PLUGIN_LOADERS = ("paper", "purpur", "spigot", "bukkit", "folia")
+# Arama sonuçlarındaki "categories" alanı hem yükleyicileri hem etiketleri taşır.
+KNOWN_LOADERS = frozenset(MODRINTH_LOADER.values()) | frozenset(PLUGIN_LOADERS) | frozenset(
+    ("iris", "optifine", "canvas", "vanilla", "minecraft", "datapack", "folia")
+)
+
+PROJECT_TYPES = ("mod", "modpack", "resourcepack", "shader", "datapack", "plugin")
+TYPE_LABELS = {
+    "mod": "Mod",
+    "modpack": "Mod paketi",
+    "resourcepack": "Kaynak paketi",
+    "shader": "Shader",
+    "datapack": "Veri paketi",
+    "plugin": "Eklenti",
+}
+TYPE_URL_PATH = {
+    "mod": "mod",
+    "modpack": "modpack",
+    "resourcepack": "resourcepack",
+    "shader": "shader",
+    "datapack": "datapack",
+    "plugin": "plugin",
+}
+# Bir örnek/sunucu klasöründe içerik türünün saklandığı klasörler ve meta dosyası.
+CONTENT_SPEC = {
+    "mod": {"dir": "mods", "disabled": "mods-disabled", "pattern": "*.jar", "meta": "mods.json"},
+    "resourcepack": {"dir": "resourcepacks", "disabled": "resourcepacks-disabled", "pattern": "*.zip", "meta": "resourcepacks.json"},
+    "shader": {"dir": "shaderpacks", "disabled": "shaderpacks-disabled", "pattern": "*.zip", "meta": "shaderpacks.json"},
+    "datapack": {"dir": "datapacks", "disabled": "datapacks-disabled", "pattern": "*.zip", "meta": "datapacks.json"},
+    "plugin": {"dir": "plugins", "disabled": "plugins-disabled", "pattern": "*.jar", "meta": "plugins.json"},
+}
+UPLOAD_EXT = {
+    "mod": ".jar",
+    "plugin": ".jar",
+    "resourcepack": ".zip",
+    "shader": ".zip",
+    "datapack": ".zip",
+    "modpack": ".mrpack",
 }
 
 
@@ -36,16 +78,42 @@ def _get(path, params=None, timeout=25):
         return json.load(r)
 
 
-def _facets(loader, mc):
-    f = [["project_type:mod"]]
+def _check_type(ptype):
+    if ptype not in PROJECT_TYPES:
+        raise ModError("Desteklenmeyen içerik türü: %s" % ptype)
+
+
+def _check_loader(ptype, loader):
+    """Yükleyici türü içerik için geçerli mi? Mod paketinde boş/vanilla yükleyici kabul edilir."""
+    if ptype == "mod":
+        if loader not in MODRINTH_LOADER:
+            raise ModError("Bu örnek Vanilla; mod kurmak için Fabric veya Forge örneği oluştur.")
+    elif ptype == "modpack":
+        if loader and loader not in MODRINTH_LOADER and loader != "vanilla":
+            raise ModError("Geçersiz mod yükleyici: %s" % loader)
+    elif ptype == "plugin":
+        if loader not in PLUGIN_LOADERS:
+            raise ModError("Bu sunucu yazılımı eklenti desteklemiyor (Paper gerekli).")
+
+
+def _facets(ptype, loader, mc):
+    _check_type(ptype)
+    f = [["project_type:%s" % ptype]]
     if mc:
         f.append(["versions:%s" % mc])
-    if loader:
+    if ptype in ("mod", "modpack"):
+        if loader in MODRINTH_LOADER:
+            f.append(["categories:%s" % MODRINTH_LOADER[loader]])
+        elif ptype == "mod":
+            _check_loader("mod", loader)
+    elif ptype == "plugin":
+        _check_loader("plugin", loader)
         f.append(["categories:%s" % loader])
     return json.dumps(f)
 
 
 def _fmt_hit(h):
+    cats = h.get("categories") or []
     return {
         "project_id": h.get("project_id"),
         "slug": h.get("slug"),
@@ -55,16 +123,16 @@ def _fmt_hit(h):
         "icon_url": h.get("icon_url") or "",
         "downloads": h.get("downloads") or 0,
         "follows": h.get("follows") or 0,
-        "categories": [c for c in (h.get("categories") or []) if c not in ("fabric", "forge", "quilt", "neoforge")],
-        "loaders": [c for c in (h.get("categories") or []) if c in ("fabric", "forge", "quilt", "neoforge")],
+        "project_type": h.get("project_type") or "",
+        "categories": [c for c in cats if c not in KNOWN_LOADERS],
+        "loaders": [c for c in cats if c in KNOWN_LOADERS],
         "versions": (h.get("versions") or [])[-4:],
         "date_modified": h.get("date_modified") or "",
     }
 
 
-def search_mods(mc, loader, query="", limit=24, offset=0, index="relevance"):
-    if loader not in MODRINTH_LOADER:
-        raise ModError("Bu örnek Vanilla; mod kurmak için Fabric veya Forge örneği oluştur.")
+def search_content(ptype, mc, loader, query="", limit=24, offset=0, index="relevance"):
+    _check_type(ptype)
     if index not in ("relevance", "downloads", "follows", "newest", "updated"):
         index = "relevance"
     data = _get("/search", {
@@ -72,7 +140,7 @@ def search_mods(mc, loader, query="", limit=24, offset=0, index="relevance"):
         "limit": int(limit),
         "offset": int(offset),
         "index": index,
-        "facets": _facets(MODRINTH_LOADER[loader], mc),
+        "facets": _facets(ptype, loader, mc),
     })
     hits = [_fmt_hit(h) for h in (data.get("hits") or [])]
     return {
@@ -83,7 +151,13 @@ def search_mods(mc, loader, query="", limit=24, offset=0, index="relevance"):
         "query": query,
         "loader": loader,
         "mc": mc,
+        "project_type": ptype,
+        "url_path": TYPE_URL_PATH[ptype],
     }
+
+
+def search_mods(mc, loader, query="", limit=24, offset=0, index="relevance"):
+    return search_content("mod", mc, loader, query, limit, offset, index)
 
 
 def _fmt_version(v):
@@ -109,22 +183,44 @@ def _fmt_version(v):
             "filename": primary.get("filename"),
             "size": primary.get("size") or 0,
             "sha1": (primary.get("hashes") or {}).get("sha1"),
+            "sha512": (primary.get("hashes") or {}).get("sha512"),
         },
     }
 
 
-def project_versions(project_id, mc, loader, limit=40):
-    if loader not in MODRINTH_LOADER:
-        raise ModError("Bu örnek Vanilla; mod kurmak için Fabric veya Forge örneği oluştur.")
-    params = {
-        "loaders": json.dumps([MODRINTH_LOADER[loader]]),
-        "game_versions": json.dumps([mc]),
-    }
-    data = _get("/project/%s/version" % project_id, params)
+def project_versions(project_id, mc, loader, limit=40, ptype="mod"):
+    _check_type(ptype)
+    if ptype in ("mod", "modpack"):
+        _check_loader(ptype, loader)
+    params = {}
+    if mc:
+        params["game_versions"] = json.dumps([mc])
+    if ptype == "mod":
+        params["loaders"] = json.dumps([MODRINTH_LOADER[loader]])
+    elif ptype == "modpack":
+        if loader in MODRINTH_LOADER:
+            params["loaders"] = json.dumps([MODRINTH_LOADER[loader]])
+    elif ptype == "plugin":
+        _check_loader("plugin", loader)
+        params["loaders"] = json.dumps([loader])
+    elif ptype == "datapack":
+        # Veri paketi projeleri Modrinth'te "mod" türünüdür; doğru dosya (zip) yalnızca
+        # datapack yükleyicisiyle süzülünce gelir (aksi halde Fabric/Forge jar seçilir).
+        params["loaders"] = json.dumps(["datapack"])
+    elif ptype == "resourcepack":
+        params["loaders"] = json.dumps(["minecraft"])
+    elif ptype == "shader":
+        params["loaders"] = json.dumps(["iris", "optifine", "canvas", "vanilla", "minecraft"])
+    data = _get("/project/%s/version" % project_id, params or None)
+    if not data and "loaders" in params and ptype in ("shader", "resourcepack"):
+        # Yeni yükleyici adları çıkmış olabilir; yalnızca oyun sürümüne göre tekrar dene.
+        params.pop("loaders", None)
+        data = _get("/project/%s/version" % project_id, params or None)
+    if not isinstance(data, list):
+        data = []
     out = []
     for v in data:
-        fv = _fmt_version(v)
-        out.append(fv)
+        out.append(_fmt_version(v))
         if len(out) >= limit:
             break
     # yayın tarihine göre yeniden eskiye
@@ -148,9 +244,26 @@ def project_author(project_id):
     return ""
 
 
-def project_detail(project_id, mc, loader):
+def _effective_type(requested, real_type):
+    """Modrinth'te veri paketi ve eklentiler çoğunlukla "mod" türü altında listelenir."""
+    if requested in ("datapack", "plugin") and real_type == "mod":
+        return requested
+    return real_type
+
+
+def project_detail(project_id, mc, loader, ptype=None):
     p = _get("/project/%s" % project_id)
-    versions = project_versions(project_id, mc, loader)
+    raw_type = p.get("project_type") or ptype or "mod"
+    if raw_type not in PROJECT_TYPES:
+        raw_type = "mod"
+    view_type = _effective_type(ptype, raw_type)
+    versions = []
+    message = ""
+    try:
+        versions = project_versions(p.get("id") or project_id, mc or None, loader, ptype=view_type)
+    except ModError as e:
+        message = str(e)
+    cats = p.get("categories") or []
     return {
         "project_id": p.get("id"),
         "slug": p.get("slug"),
@@ -161,11 +274,15 @@ def project_detail(project_id, mc, loader):
         "icon_url": p.get("icon_url") or "",
         "downloads": p.get("downloads") or 0,
         "follows": p.get("follows") or 0,
-        "categories": [c for c in (p.get("categories") or []) if c not in ("fabric", "forge", "quilt", "neoforge")],
-        "loaders": [c for c in (p.get("categories") or []) if c in ("fabric", "forge", "quilt", "neoforge")],
+        "project_type": view_type,
+        "modrinth_type": raw_type,
+        "url_path": TYPE_URL_PATH.get(view_type, "mod"),
+        "categories": [c for c in cats if c not in KNOWN_LOADERS],
+        "loaders": [c for c in cats if c in KNOWN_LOADERS],
         "source_url": p.get("source_url") or "",
         "issues_url": p.get("issues_url") or "",
         "versions": versions,
+        "message": message,
     }
 
 
@@ -182,10 +299,16 @@ def _pick_version(versions):
     return versions[0]
 
 
-def resolve_plan(project_id, version_id, mc, loader, log=None):
-    """İstenen mod + zorunlu bağımlılıkları için kurulum planı üretir."""
-    if loader not in MODRINTH_LOADER:
-        raise ModError("Bu örnek Vanilla; mod kurmak için Fabric veya Forge örneği oluştur.")
+def resolve_plan(project_id, version_id, mc, loader, log=None, ptype=None):
+    """İstenen içerik + (mod/eklentide) zorunlu bağımlılıklar için kurulum planı üretir."""
+    if ptype is None:
+        ptype = "mod"
+    _check_type(ptype)
+    if ptype in ("mod", "modpack"):
+        _check_loader(ptype, loader)
+    elif ptype == "plugin":
+        _check_loader("plugin", loader)
+    follow_deps = ptype in ("mod", "plugin")
     plan = []
     seen_projects = set()
     seen_versions = set()
@@ -202,7 +325,24 @@ def resolve_plan(project_id, version_id, mc, loader, log=None):
         except Exception as e:  # noqa: BLE001
             if log:
                 log("Bağımlılık projesi alınamadı (%s): %s" % (pid, e))
+            if guard == 1:
+                raise ModError("Proje bilgileri alınamadı: %s" % e)
             continue
+        real_type = proj.get("project_type") or ptype
+        if real_type not in PROJECT_TYPES:
+            real_type = "mod"
+        if guard == 1:
+            view_type = _effective_type(ptype, real_type)
+            if ptype and view_type != ptype:
+                raise ModError("Bu proje %s değil (%s)." % (TYPE_LABELS.get(ptype, ptype), TYPE_LABELS.get(real_type, real_type)))
+            vtype = view_type
+        else:
+            # Bağımlılık: eklenti kurulumunda "mod" türündeki projeler de eklenti olabilir.
+            view_type = real_type
+            if real_type == "mod" and ptype in ("plugin", "datapack"):
+                vtype = ptype
+            else:
+                vtype = real_type
         ver = None
         if vid and vid not in seen_versions:
             try:
@@ -213,7 +353,19 @@ def resolve_plan(project_id, version_id, mc, loader, log=None):
                 ver = None
         if ver is None:
             try:
-                vers = project_versions(pid, mc, loader)
+                if vtype == "mod":
+                    if loader not in MODRINTH_LOADER:
+                        raise ModError("Bu içerik için mod yükleyici gerekli.")
+                    vers = project_versions(pid, mc, loader, ptype="mod")
+                elif vtype == "modpack":
+                    vers = project_versions(pid, mc, loader if loader in MODRINTH_LOADER else None, ptype="modpack")
+                elif vtype == "plugin":
+                    p_loader = loader if loader in PLUGIN_LOADERS else "paper"
+                    vers = project_versions(pid, mc, p_loader, ptype="plugin")
+                elif vtype == "datapack":
+                    vers = project_versions(pid, mc, None, ptype="datapack")
+                else:
+                    vers = project_versions(pid, mc, None, ptype=vtype)
             except Exception as e:  # noqa: BLE001
                 if log:
                     log("Sürüm listesi alınamadı (%s): %s" % (proj.get("title"), e))
@@ -221,7 +373,9 @@ def resolve_plan(project_id, version_id, mc, loader, log=None):
             ver = _pick_version(vers)
         if not ver or not ver.get("file"):
             if log:
-                log("Uyumlu sürüm bulunamadı: %s (%s %s)" % (proj.get("title"), mc, loader))
+                log("Uyumlu sürüm bulunamadı: %s (%s %s)" % (proj.get("title"), mc, loader or "-"))
+            if guard == 1:
+                raise ModError("Bu sürüm (%s / %s) için uyumlu içerik bulunamadı." % (mc, loader or "-"))
             continue
         if ver["id"] in seen_versions:
             continue
@@ -238,8 +392,10 @@ def resolve_plan(project_id, version_id, mc, loader, log=None):
             "version_number": ver["version_number"] or ver["name"],
             "version_type": ver.get("version_type") or "release",
             "file": ver["file"],
-            "project_type": proj.get("project_type") or "mod",
+            "project_type": view_type,
         })
+        if not follow_deps:
+            break
         for dep in ver.get("dependencies") or []:
             dpid = dep.get("project_id")
             if dpid and dpid not in seen_projects:
@@ -247,18 +403,29 @@ def resolve_plan(project_id, version_id, mc, loader, log=None):
     return plan
 
 
-# ------------------------------------------------------------ kurulu modlar
-def mods_dirs(inst_dir):
-    inst_dir = Path(inst_dir)
-    mods = inst_dir / "mods"
-    disabled = inst_dir / "mods-disabled"
-    mods.mkdir(parents=True, exist_ok=True)
+# ------------------------------------------------------------ kurulu içerik
+def _spec(ptype):
+    if ptype not in CONTENT_SPEC:
+        raise ModError("Desteklenmeyen içerik türü: %s" % ptype)
+    return CONTENT_SPEC[ptype]
+
+
+def content_dirs(root, ptype="mod"):
+    spec = _spec(ptype)
+    root = Path(root)
+    enabled = root / spec["dir"]
+    disabled = root / spec["disabled"]
+    enabled.mkdir(parents=True, exist_ok=True)
     disabled.mkdir(parents=True, exist_ok=True)
-    return mods, disabled
+    return enabled, disabled
 
 
-def load_meta(inst_dir):
-    p = Path(inst_dir) / "mods.json"
+def meta_path(root, ptype="mod"):
+    return Path(root) / _spec(ptype)["meta"]
+
+
+def load_content_meta(root, ptype="mod"):
+    p = meta_path(root, ptype)
     if not p.exists():
         return {}
     try:
@@ -268,24 +435,66 @@ def load_meta(inst_dir):
         return {}
 
 
-def save_meta(inst_dir, meta):
-    p = Path(inst_dir) / "mods.json"
-    p.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+def save_content_meta(root, ptype, meta):
+    p = meta_path(root, ptype)
+    try:
+        p.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
 
 
-def list_installed(inst_dir):
-    inst_dir = Path(inst_dir)
-    mods, disabled = mods_dirs(inst_dir)
-    meta = load_meta(inst_dir)
+def safe_filename(filename):
+    """Yalnızca dosya adını kabul eder; yol ayracı veya .. içeremez."""
+    name = str(filename or "").strip()
+    if not name or name in (".", ".."):
+        raise ModError("Geçersiz dosya adı.")
+    if "/" in name or "\\" in name or "\x00" in name or ":" in name:
+        raise ModError("Geçersiz dosya adı: %s" % name)
+    if name.startswith("."):
+        raise ModError("Geçersiz dosya adı: %s" % name)
+    return name
+
+
+def sanitize_upload_name(filename, ptype):
+    """Kullanıcının yüklediği dosya için güvenli ve doğru uzantılı ad üretir."""
+    _spec(ptype) if ptype != "modpack" else None
+    if ptype not in PROJECT_TYPES:
+        raise ModError("Desteklenmeyen içerik türü.")
+    base = str(filename or "").replace("\\", "/").split("/")[-1].strip()
+    base = re.sub(r"[\x00-\x1f<>:\"|?*]+", "_", base)
+    base = re.sub(r"\s+", " ", base).strip(" .")
+    if not base:
+        base = "icerik"
+    ext = UPLOAD_EXT[ptype]
+    low = base.lower()
+    if not low.endswith(ext):
+        stem = base
+        for e in (".jar", ".zip", ".mrpack", ".mcpack", ".mcaddon"):
+            if low.endswith(e):
+                stem = base[:-len(e)]
+                break
+        base = stem[:80].strip(" .") or "icerik"
+        base += ext
+    if len(base) > 120:
+        base = base[:120 - len(ext)] + ext
+    return base
+
+
+def list_content(root, ptype="mod"):
+    spec = _spec(ptype)
+    root = Path(root)
+    enabled_dir, disabled_dir = content_dirs(root, ptype)
+    meta = load_content_meta(root, ptype)
     items = []
     used = set()
-    for enabled, folder in ((True, mods), (False, disabled)):
-        for f in sorted(folder.glob("*.jar")):
+    for enabled, folder in ((True, enabled_dir), (False, disabled_dir)):
+        for f in sorted(folder.glob(spec["pattern"])):
             if not f.is_file():
                 continue
             m = meta.get(f.name) or {}
             used.add(f.name)
             items.append({
+                "type": ptype,
                 "filename": f.name,
                 "enabled": enabled,
                 "size": f.stat().st_size,
@@ -297,36 +506,80 @@ def list_installed(inst_dir):
                 "icon_url": m.get("icon_url") or "",
                 "description": m.get("description") or "",
                 "author": m.get("author") or "",
+                "source": m.get("source") or ("modrinth" if m.get("project_id") else ""),
                 "known": bool(m),
             })
     items.sort(key=lambda x: (not x["enabled"], (x["name"] or "").lower()))
-    # meta'da olup dosyası silinmiş kayıtları temizle
     cleaned = {k: v for k, v in meta.items() if k in used}
     if len(cleaned) != len(meta):
-        save_meta(inst_dir, cleaned)
+        save_content_meta(root, ptype, cleaned)
     return items
 
 
-def toggle_mod(inst_dir, filename):
-    inst_dir = Path(inst_dir)
-    mods, disabled = mods_dirs(inst_dir)
-    src = mods / filename
-    dst = disabled / filename
+def toggle_content(root, ptype, filename):
+    filename = safe_filename(filename)
+    enabled_dir, disabled_dir = content_dirs(root, ptype)
+    src = enabled_dir / filename
+    dst = disabled_dir / filename
     if src.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
         src.replace(dst)
         return False
-    src2 = disabled / filename
+    src2 = disabled_dir / filename
     if src2.exists():
-        src2.replace(mods / filename)
+        src2.replace(enabled_dir / filename)
         return True
-    raise ModError("Mod dosyası bulunamadı: %s" % filename)
+    raise ModError("Dosya bulunamadı: %s" % filename)
+
+
+def remove_content(root, ptype, filename):
+    filename = safe_filename(filename)
+    enabled_dir, disabled_dir = content_dirs(root, ptype)
+    removed = False
+    for folder in (enabled_dir, disabled_dir):
+        f = folder / filename
+        if f.exists():
+            try:
+                f.unlink()
+                removed = True
+            except OSError:
+                pass
+    meta = load_content_meta(root, ptype)
+    if filename in meta:
+        meta.pop(filename, None)
+        save_content_meta(root, ptype, meta)
+    return removed
+
+
+# Eski (mod) API uyumluluğu
+def mods_dirs(inst_dir):
+    return content_dirs(inst_dir, "mod")
+
+
+def load_meta(inst_dir):
+    return load_content_meta(inst_dir, "mod")
+
+
+def save_meta(inst_dir, meta):
+    save_content_meta(inst_dir, "mod", meta)
+
+
+def list_installed(inst_dir):
+    return list_content(inst_dir, "mod")
+
+
+def toggle_mod(inst_dir, filename):
+    return toggle_content(inst_dir, "mod", filename)
+
+
+def remove_mod(inst_dir, filename):
+    return remove_content(inst_dir, "mod", filename)
 
 
 def disable_all_mods(inst_dir):
     """Etkinleştirilmiş tüm modları mods-disabled klasörüne taşır; taşınan sayısını döndürür."""
     inst_dir = Path(inst_dir)
-    mod_dir, disabled = mods_dirs(inst_dir)
+    mod_dir, disabled = content_dirs(inst_dir, "mod")
     count = 0
     for f in sorted(mod_dir.glob("*.jar")):
         if not f.is_file():
@@ -346,20 +599,57 @@ def disable_all_mods(inst_dir):
     return count
 
 
-def remove_mod(inst_dir, filename):
+# ------------------------------------------------------- veri paketi senkronu
+def sync_datapacks(inst_dir):
+    """Etkin veri paketlerini mevcut dünyaların datapacks klasörlerine kopyalar.
+
+    Daha önce kopyalanmış ama artık devre dışı bırakılmış paketleri kaldırır.
+    Dönen değer güncellenen dünya sayısıdır.
+    """
     inst_dir = Path(inst_dir)
-    mods, disabled = mods_dirs(inst_dir)
-    removed = False
-    for folder in (mods, disabled):
-        f = folder / filename
-        if f.exists():
+    enabled_dir, _disabled = content_dirs(inst_dir, "datapack")
+    names = sorted(f.name for f in enabled_dir.glob("*.zip") if f.is_file())
+    saves = inst_dir / "saves"
+    if not saves.exists():
+        return 0
+    count = 0
+    for world in saves.iterdir():
+        if not world.is_dir():
+            continue
+        # Yalnızca gerçek dünyalar (level.dat bulunanlar) senkronlanır.
+        if not (world / "level.dat").exists():
+            continue
+        dp = world / "datapacks"
+        dp.mkdir(parents=True, exist_ok=True)
+        manifest = dp / ".ruzgar-datapacks.json"
+        prev = []
+        if manifest.exists():
             try:
-                f.unlink()
-                removed = True
+                prev = json.loads(manifest.read_text(encoding="utf-8"))
+                if not isinstance(prev, list):
+                    prev = []
+            except Exception:  # noqa: BLE001
+                prev = []
+        for old in prev:
+            if old not in names:
+                p = dp / os.path.basename(str(old))
+                if p.exists():
+                    try:
+                        p.unlink()
+                    except OSError:
+                        pass
+        for n in names:
+            src = enabled_dir / n
+            dst = dp / n
+            try:
+                if (not dst.exists() or dst.stat().st_size != src.stat().st_size
+                        or dst.stat().st_mtime < src.stat().st_mtime):
+                    shutil.copy2(src, dst)
             except OSError:
                 pass
-    meta = load_meta(inst_dir)
-    if filename in meta:
-        meta.pop(filename, None)
-        save_meta(inst_dir, meta)
-    return removed
+        try:
+            manifest.write_text(json.dumps(names, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+        count += 1
+    return count

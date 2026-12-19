@@ -1,6 +1,7 @@
 'use strict';
 /* ==========================================================================
-   RuzgarMC Launcher 2.0 — Mod tarayıcısı (Modrinth)
+   RuzgarMC Launcher 2.0 — İçerik tarayıcısı (Modrinth: mod, mod paketi,
+   kaynak paketi, shader, veri paketi, eklenti)
    ========================================================================== */
 
 const MB_SORTS = [
@@ -8,20 +9,125 @@ const MB_SORTS = [
   ['newest', 'En yeni'], ['updated', 'Son güncellenen'],
 ];
 
-function openModBrowser(opts = {}) {
-  const inst = curInst();
-  if (!inst) { openCreateInstance({ loader: 'fabric' }); return; }
-  if (!inst.supports_mods) {
-    notify('Bu örnek Vanilla. Mod kurmak için ' + inst.version + ' sürümüyle modlu bir örnek açılıyor...', 'info', 2800);
-    openCreateInstance({ loader: 'fabric', version: inst.version, name: '' });
-    return;
+const MB_TYPE_META = {
+  mod: {
+    title: 'Mod Bul', icon: 'puzzle', defaultLabel: 'Kur', installLabel: 'Kur',
+    placeholder: 'Mod ara: sodium, jei, minimap, twilight forest...',
+  },
+  modpack: {
+    title: 'Mod Paketi Bul', icon: 'package', defaultLabel: 'Oluştur', installLabel: 'Paketi kur',
+    placeholder: 'Mod paketi ara: fabulously optimized, better mc, prominence...',
+  },
+  resourcepack: {
+    title: 'Kaynak Paketi Bul', icon: 'image', defaultLabel: 'Kur', installLabel: 'Kur',
+    placeholder: 'Kaynak paketi ara: faithful, fresh animations, stay true...',
+  },
+  shader: {
+    title: 'Shader Bul', icon: 'sparkles', defaultLabel: 'Kur', installLabel: 'Kur',
+    placeholder: 'Shader ara: complementary, bsl, bliss, makeup...',
+  },
+  datapack: {
+    title: 'Veri Paketi Bul', icon: 'database', defaultLabel: 'Kur', installLabel: 'Kur',
+    placeholder: 'Veri paketi ara: terralith, incendi, veinminer...',
+  },
+  plugin: {
+    title: 'Eklenti Bul', icon: 'server', defaultLabel: 'Kur', installLabel: 'Kur',
+    placeholder: 'Eklenti ara: veinminer, essentials, luckperms, worldedit...',
+  },
+};
+
+const MB_NOTES = {
+  mod: 'Kur dediğinde seçilen sürüm ve zorunlu bağımlılıkları örneğinin <span class="mono">mods/</span> klasörüne indirilir. Mevcut dünyaların etkilenmez; modu dilediğin zaman devre dışı bırakabilirsin.',
+  resourcepack: 'Kur dediğinde seçilen paket örneğinin <span class="mono">resourcepacks/</span> klasörüne indirilir. Oyun içinde <b>Seçenekler → Kaynak Paketleri</b> bölümünden etkinleştirilir. Bazı paketler ek mod (ör. Continuity, Entity Texture Features) isteyebilir.',
+  shader: 'Kur dediğinde paket örneğinin <span class="mono">shaderpacks/</span> klasörüne indirilir. Oyun içinde <b>Iris</b> (Fabric/NeoForge) veya <b>OptiFine</b> shader ayarlarından etkinleştirilir; bu modlardan biri kurulu değilse shader çalışmaz.',
+  datapack: 'Kur dediğinde paket örneğinin <span class="mono">datapacks/</span> klasörüne indirilir ve oyuna başlarken mevcut dünyaların <span class="mono">datapacks/</span> klasörüne kopyalanır. Yeni bir dünyada oyun içinden <span class="mono">/datapack enable</span> ile etkinleştirebilirsin.',
+  plugin: 'Kur dediğinde eklenti ve zorunlu bağımlılıkları seçili Paper sunucusunun <span class="mono">plugins/</span> klasörüne indirilir. Sunucu çalışırken kurarsan değişikliğin etkili olması için sunucuyu yeniden başlatman gerekir.',
+  modpack: 'Kur dediğinde paketin <span class="mono">modrinth.index.json</span> dosyası okunur; Minecraft sürümü ve yükleyici (Fabric / Forge / Quilt / NeoForge) paketten alınır, dosyalar internetten indirilir ve <b>yeni bir örnek</b> oluşturulup seçilir. Mevcut örneklerin ve dünyaların değişmez.',
+};
+
+function mbType() {
+  const st = S.modBrowser;
+  return (st && MB_TYPE_META[st.type]) ? st.type : (st && st.type) || S.contentType || 'mod';
+}
+function mbMeta(st) {
+  return MB_TYPE_META[(st && st.type) || 'mod'] || MB_TYPE_META.mod;
+}
+function mbCtxQuery(st) {
+  const p = new URLSearchParams();
+  p.set('type', st.type);
+  if (st.type === 'plugin') p.set('server', st.serverId || '');
+  else p.set('instance', st.instId || '');
+  return p.toString();
+}
+function mbCardBadge(st) {
+  if (st.type === 'mod') return st.loaderLabel || '';
+  if (st.type === 'plugin') return 'Paper';
+  if (st.type === 'shader') return 'Iris / OptiFine';
+  if (st.type === 'datapack') return 'Veri paketi';
+  if (st.type === 'resourcepack') return 'Kaynak paketi';
+  if (st.type === 'modpack') return 'Yeni örnek';
+  return '';
+}
+function mbSubHtml(st) {
+  const t = st.type;
+  if (t === 'plugin') {
+    return '<b>' + esc(st.targetName) + '</b> · Paper ' + esc(st.mc) +
+      ' — yalnızca bu sunucu sürümüne uygun eklentiler listelenir; zorunlu bağımlılıklar otomatik kurulur.';
   }
-  S.modBrowser = {
-    query: opts.query || '', index: 'relevance', limit: 24,
-    hits: [], total: 0, loading: false, error: null, reqSeq: 0,
-    detail: null, detailId: null, detailLoading: false, detailError: null,
-    installs: {},
-  };
+  if (t === 'modpack') {
+    return 'Minecraft <b>' + esc(st.mc) + '</b> · tüm yükleyiciler — bu sürümle uyumlu mod paketleri listelenir. ' +
+      'Paketi kurduğunda kendi Minecraft sürümü ve yükleyicisiyle <b>yeni bir örnek</b> oluşturulur ve seçilir.';
+  }
+  if (t === 'resourcepack') {
+    return '<b>' + esc(st.targetName) + '</b> · Minecraft ' + esc(st.mc) + ' · ' + esc(st.loaderLabel) +
+      ' — yalnızca bu sürümle uyumlu kaynak paketleri listelenir; yükleyiciden bağımsızdır.';
+  }
+  if (t === 'shader') {
+    return '<b>' + esc(st.targetName) + '</b> · Minecraft ' + esc(st.mc) +
+      ' — shader paketleri listelenir. Shader\'ların çalışması için oyunda <b>Iris</b> (Fabric/NeoForge) veya <b>OptiFine</b> kurulu olmalıdır.';
+  }
+  if (t === 'datapack') {
+    return '<b>' + esc(st.targetName) + '</b> · Minecraft ' + esc(st.mc) + ' · ' + esc(st.loaderLabel) +
+      ' — bu sürümle uyumlu veri paketleri listelenir. Etkin veri paketleri oyuna başlarken dünyalara kopyalanır.';
+  }
+  return '<b>' + esc(st.targetName) + '</b> · Minecraft ' + esc(st.mc) + ' · ' + esc(st.loaderLabel) +
+    ' — yalnızca bu sürüm ve yükleyiciyle uyumlu modlar listelenir, zorunlu bağımlılıklar otomatik kurulur.';
+}
+
+function openModBrowser(opts = {}) {
+  const type = (opts.type && MB_TYPE_META[opts.type]) ? opts.type : (S.contentType || 'mod');
+  const meta = MB_TYPE_META[type] || MB_TYPE_META.mod;
+  let st;
+  if (type === 'plugin') {
+    const sid = effectivePluginServer();
+    const srv = sid ? srvById(sid) : null;
+    if (!srv || !srv.plugin_capable) {
+      toast('Eklentiler için önce Paper yazılımlı bir yerel sunucu oluştur.', 'error', 4200);
+      return;
+    }
+    st = {
+      type, instId: '', serverId: srv.id, targetName: srv.name || 'Paper sunucusu',
+      mc: srv.version || '', loaderLabel: 'Paper',
+    };
+  } else {
+    const inst = curInst();
+    if (!inst) { openCreateInstance({ loader: 'fabric' }); return; }
+    if (type === 'mod' && !inst.supports_mods) {
+      notify('Bu örnek Vanilla. Mod kurmak için ' + inst.version + ' sürümüyle modlu bir örnek açılıyor...', 'info', 2800);
+      openCreateInstance({ loader: 'fabric', version: inst.version, name: '' });
+      return;
+    }
+    st = {
+      type, instId: inst.id, serverId: '', targetName: inst.name || 'Örnek',
+      mc: inst.version || '', loaderLabel: inst.loader_label || '',
+    };
+  }
+  st.query = opts.query || '';
+  st.index = 'relevance'; st.limit = 24;
+  st.hits = []; st.total = 0; st.loading = false; st.error = null; st.reqSeq = 0;
+  st.detail = null; st.detailId = null; st.detailLoading = false; st.detailError = null;
+  st.installs = {};
+  S.modBrowser = st;
   renderModBrowserModal();
   runModSearch(true);
   const inp = document.getElementById('mbQuery');
@@ -30,19 +136,18 @@ function openModBrowser(opts = {}) {
 
 function renderModBrowserModal() {
   const st = S.modBrowser;
-  const inst = curInst();
-  if (!st || !inst) return;
+  if (!st) return;
+  const meta = mbMeta(st);
   const sorts = MB_SORTS.map((s) => '<option value="' + s[0] + '" ' + (st.index === s[0] ? 'selected' : '') + '>' + s[1] + '</option>').join('');
   const html = '<div class="modal-backdrop" data-modal-backdrop>' +
     '<div class="modal xl" style="height:min(730px, 92vh)" role="dialog" aria-modal="true">' +
       '<div class="mb-head"><div class="mb-title-wrap">' +
-        '<h2>' + ic('puzzle', 21) + ' Mod Bul</h2>' +
-        '<p>' + esc(inst.name) + ' · Minecraft ' + esc(inst.version) + ' · ' + esc(inst.loader_label) +
-        ' — yalnızca bu sürüm ve yükleyiciyle uyumlu modlar listelenir, zorunlu bağımlılıklar otomatik kurulur.</p></div>' +
+        '<h2>' + ic(meta.icon, 21) + ' ' + esc(meta.title) + '</h2>' +
+        '<p>' + mbSubHtml(st) + '</p></div>' +
         '<button class="modal-close" data-action="close-modal" title="Kapat">' + ic('x', 18) + '</button></div>' +
-      '<div class="mb-filters ' + (st.detail || st.detailLoading ? 'hidden' : '') + '" id="mbFilters">' +
+      '<div class="mb-filters ' + (st.detail || st.detailLoading || st.detailError ? 'hidden' : '') + '" id="mbFilters">' +
         '<div class="mb-search-box">' + ic('search', 16) +
-          '<input class="input" id="mbQuery" data-input="mb-query" value="' + esc(st.query) + '" placeholder="Mod ara: sodium, jei, shaders, minimap..." autocomplete="off" spellcheck="false"></div>' +
+          '<input class="input" id="mbQuery" data-input="mb-query" value="' + esc(st.query) + '" placeholder="' + esc(meta.placeholder) + '" autocomplete="off" spellcheck="false"></div>' +
         '<select class="input" data-change="mb-sort" title="Sıralama">' + sorts + '</select>' +
         '<span class="badge accent" id="mbCount"></span>' +
       '</div>' +
@@ -63,7 +168,7 @@ function mbUpdateCount() {
   else el.textContent = '';
 }
 
-/* Mod tarayıcısının yalnızca içeriğini (filtre çubuğu ve kaydırma konumunu bozmadan) tazeler. */
+/* Tarayıcının yalnızca içeriğini (filtre çubuğu ve kaydırma konumunu bozmadan) tazeler. */
 function mbUpdateView() {
   const st = S.modBrowser;
   if (S.modalKind !== 'modbrowser' || !st) return;
@@ -72,10 +177,9 @@ function mbUpdateView() {
   if (filters) filters.classList.toggle('hidden', isDetail);
   const area = document.getElementById('mbArea');
   if (!area) return;
-  const detailMode = isDetail;
-  area.classList.toggle('mb-detail', detailMode);
-  area.classList.toggle('mb-results', !detailMode);
-  if (!detailMode) {
+  area.classList.toggle('mb-detail', isDetail);
+  area.classList.toggle('mb-results', !isDetail);
+  if (!isDetail) {
     const top = area.scrollTop;
     area.innerHTML = mbAreaHtml();
     area.scrollTop = top;
@@ -87,15 +191,14 @@ function mbUpdateView() {
 
 async function runModSearch(reset = true) {
   const st = S.modBrowser;
-  const inst = curInst();
-  if (!st || !inst) return;
+  if (!st) return;
   const offset = reset ? 0 : st.hits.length;
   if (reset) { st.hits = []; st.error = null; }
   st.loading = true;
   const seq = ++st.reqSeq;
   mbUpdateView();
   try {
-    const d = await api('/api/mods/search?instance=' + encodeURIComponent(inst.id) +
+    const d = await api('/api/content/search?' + mbCtxQuery(st) +
       '&q=' + encodeURIComponent(st.query || '') + '&offset=' + offset + '&limit=' + st.limit +
       '&index=' + encodeURIComponent(st.index));
     if (S.modBrowser !== st || st.reqSeq !== seq) return;
@@ -124,6 +227,8 @@ function mbCatBadges(cats, max = 2) {
 function mbAreaHtml() {
   const st = S.modBrowser;
   if (!st) return '';
+  const meta = mbMeta(st);
+  const typeLabel = contentTypeMeta(st.type).label.toLowerCase();
   if (st.loading && !st.hits.length) {
     return '<div class="mb-grid">' + Array.from({ length: 6 }).map(() =>
       '<div class="mb-card" style="pointer-events:none"><div class="mb-card-top"><div class="mc-ic skeleton"></div>' +
@@ -133,22 +238,23 @@ function mbAreaHtml() {
       '<div class="skeleton" style="height:11px;width:82%;border-radius:6px"></div></div>').join('') + '</div>';
   }
   if (st.error && !st.hits.length) {
-    return '<div style="padding:14px 0">' + noticeHtml('danger', 'Modlar aranamadı: ' + esc(st.error),
+    return '<div style="padding:14px 0">' + noticeHtml('danger', 'İçerik aranamadı: ' + esc(st.error),
       '<button class="btn soft sm" data-action="mb-retry">' + ic('refresh', 14) + ' Tekrar dene</button>') + '</div>';
   }
   if (!st.hits.length) {
     return '<div class="empty"><div class="empty-ic">' + ic('search', 28) + '</div><h3>Sonuç bulunamadı</h3>' +
       '<p>' + (st.query
-        ? '"<b>' + esc(st.query) + '</b>" için bu sürüm ve yükleyiciyle uyumlu mod yok. Farklı bir arama dene veya sıralamayı değiştir.'
-        : 'Bu sürüm ve yükleyici için mod bulunamadı.') + '</p></div>';
+        ? '"<b>' + esc(st.query) + '</b>" için bu sürümle uyumlu ' + esc(typeLabel) + ' yok. Farklı bir arama dene veya sıralamayı değiştir.'
+        : 'Bu sürüm için uygun ' + esc(typeLabel) + ' bulunamadı.') + '</p></div>';
   }
+  const badge = mbCardBadge(st);
   const cards = st.hits.map((h) => {
     const cats = (h.categories || []).filter((c) => c !== 'mod');
     return '<button class="mb-card" data-action="mb-open" data-project="' + esc(h.project_id) + '" title="' + esc(h.title) + '">' +
       '<div class="mb-card-top"><div class="mc-ic">' + iconHtml(h.title, h.icon_url) + '</div>' +
         '<div style="min-width:0;flex:1"><div class="mb-card-title">' + esc(h.title) + '</div>' +
         '<div class="mb-card-author">' + esc(h.author || 'Modrinth') + '</div></div>' +
-        '<span class="badge accent">' + esc(curInst() ? curInst().loader_label : '') + '</span></div>' +
+        (badge ? '<span class="badge accent">' + esc(badge) + '</span>' : '') + '</div>' +
       '<p class="mb-card-desc">' + esc(h.description || '') + '</p>' +
       '<div class="mb-card-foot">' + mbCatBadges(cats, 2) +
         '<span class="mc-downloads">' + ic('download', 13) + ' ' + fmtNum(h.downloads) + '</span></div>' +
@@ -157,15 +263,28 @@ function mbAreaHtml() {
   const more = st.hits.length < st.total
     ? '<div class="mb-more"><button class="btn ' + (st.loading ? 'soft' : 'ghost') + '" data-action="mb-more" ' + (st.loading ? 'disabled' : '') + '>' +
       (st.loading ? '<span class="spinner"></span> Yükleniyor...' : 'Daha fazla göster (' + fmtNum(st.total - st.hits.length) + ' kaldı)') + '</button></div>'
-    : '<div class="mb-more"><span class="muted" style="font-size:12px">Tüm sonuçlar gösterildi · ' + fmtNum(st.total) + ' mod</span></div>';
+    : '<div class="mb-more"><span class="muted" style="font-size:12px">Tüm sonuçlar gösterildi · ' + fmtNum(st.total) + ' ' + esc(typeLabel) + '</span></div>';
   return (st.error ? '<div style="margin-bottom:10px">' + noticeHtml('danger', 'Daha fazlası yüklenemedi: ' + esc(st.error)) + '</div>' : '') +
     '<div class="mb-grid">' + cards + '</div>' + more;
 }
 
-function isModInstalled(pid) {
-  const inst = curInst();
-  if (!inst || !S.modsData || S.modsData.instance_id !== inst.id) return false;
-  return (S.modsData.mods || []).some((m) => m.project_id === pid);
+function isContentInstalled(pid) {
+  const st = S.modBrowser;
+  if (!st || !pid) return false;
+  if (st.type === 'modpack') return false;
+  const d = S.content;
+  if (d && d.type === st.type) {
+    if (st.type === 'plugin') {
+      if (d._key === contentKey('plugin', '', st.serverId)) return (d.items || []).some((x) => x.project_id === pid);
+    } else if (st.instId && d._key === contentKey(st.type, st.instId, '')) {
+      return (d.items || []).some((x) => x.project_id === pid);
+    }
+  }
+  if (st.type === 'mod') {
+    const m = S.modsData;
+    if (m && m.instance_id === st.instId) return (m.mods || []).some((x) => x.project_id === pid);
+  }
+  return false;
 }
 
 function openModDetail(projectId) {
@@ -178,10 +297,9 @@ function openModDetail(projectId) {
 }
 async function mbFetchDetail(projectId) {
   const st = S.modBrowser;
-  const inst = curInst();
-  if (!st || !inst) return;
+  if (!st) return;
   try {
-    const d = await api('/api/mods/project?project_id=' + encodeURIComponent(projectId) + '&instance=' + encodeURIComponent(inst.id));
+    const d = await api('/api/content/project?' + mbCtxQuery(st) + '&project_id=' + encodeURIComponent(projectId));
     if (S.modBrowser !== st || st.detailId !== projectId) return;
     st.detail = d; st.detailLoading = false; st.detailError = null;
   } catch (e) {
@@ -201,97 +319,144 @@ function mbBack() {
 
 function mbInstallBtnHtml(projectId, versionId, label, cls) {
   const st = S.modBrowser;
+  const meta = mbMeta(st);
   const busy = !!(st && st.installs[projectId]);
   if (busy) {
-    return '<button class="btn sm soft" disabled><span class="spinner"></span> Kuruluyor</button>';
+    return '<button class="btn sm soft" disabled><span class="spinner"></span> ' + (st.type === 'modpack' ? 'Oluşturuluyor' : 'Kuruluyor') + '</button>';
   }
   return '<button class="' + (cls || 'btn primary sm') + '" data-action="mb-install" data-project="' + esc(projectId) + '"' +
-    (versionId ? ' data-version="' + esc(versionId) + '"' : '') + '>' + ic('download', 14) + ' ' + esc(label || 'Kur') + '</button>';
+    (versionId ? ' data-version="' + esc(versionId) + '"' : '') + '>' + ic(meta.icon === 'package' ? 'package' : 'download', 14) + ' ' + esc(label || 'Kur') + '</button>';
 }
 
 function mbDetailHtml() {
   const st = S.modBrowser;
   if (!st) return '';
+  const meta = mbMeta(st);
+  const typeInfo = contentTypeMeta(st.type);
   const back = '<button class="btn ghost sm mb-back" data-action="mb-back">' + ic('arrowLeft', 14) + ' Sonuçlara dön</button>';
   if (st.detailLoading && !st.detail) {
-    return back + '<div class="loading-block"><span class="spinner big"></span> Mod bilgileri alınıyor...</div>';
+    return back + '<div class="loading-block"><span class="spinner big"></span> ' + esc(typeInfo.label) + ' bilgileri alınıyor...</div>';
   }
   if (st.detailError && !st.detail) {
-    return back + noticeHtml('danger', 'Mod bilgileri alınamadı: ' + esc(st.detailError),
+    return back + noticeHtml('danger', typeInfo.label + ' bilgileri alınamadı: ' + esc(st.detailError),
       '<button class="btn soft sm" data-action="mb-detail-retry" data-project="' + esc(st.detailId || '') + '">' + ic('refresh', 14) + ' Tekrar dene</button>');
   }
   const d = st.detail;
   if (!d) return back;
-  const installed = isModInstalled(d.project_id);
+  const installed = isContentInstalled(d.project_id);
   const cats = (d.categories || []).filter((c) => c !== 'mod').slice(0, 5);
   const versions = d.versions || [];
   const links = [];
   if (d.source_url) links.push('<a class="btn ghost sm" href="' + esc(d.source_url) + '" target="_blank" rel="noopener">' + ic('link', 13) + ' Kaynak kodu</a>');
   if (d.issues_url) links.push('<a class="btn ghost sm" href="' + esc(d.issues_url) + '" target="_blank" rel="noopener">' + ic('alert', 13) + ' Sorun bildir</a>');
-  links.push('<a class="btn ghost sm" href="https://modrinth.com/mod/' + esc(d.slug || d.project_id) + '" target="_blank" rel="noopener">' + ic('external', 13) + ' Modrinth</a>');
+  links.push('<a class="btn ghost sm" href="https://modrinth.com/' + esc(d.url_path || typeInfo.urlPath) + '/' + esc(d.slug || d.project_id) + '" target="_blank" rel="noopener">' + ic('external', 13) + ' Modrinth</a>');
   const descText = d.description || '';
+  const ctaLabel = meta.installLabel || 'Kur';
+  const busyAll = !!st.installs[d.project_id];
   const verItems = versions.map((v) => {
-    const busy = !!st.installs[d.project_id];
     const typeCls = v.version_type === 'release' ? 'green' : v.version_type === 'beta' ? 'amber' : 'red';
     const typeLbl = v.version_type === 'release' ? 'Yayın' : v.version_type === 'beta' ? 'Beta' : 'Alpha';
     const gv = (v.game_versions || []);
     const gvTxt = gv.slice(0, 2).join(', ') + (gv.length > 2 ? ' +' + (gv.length - 2) : '');
     const deps = (v.dependencies || []).length;
     const size = v.file && v.file.size ? fmtBytes(v.file.size) : '';
+    const depTxt = (deps && (st.type === 'mod' || st.type === 'plugin'))
+      ? ' · ' + deps + ' zorunlu bağımlılık otomatik kurulur'
+      : (deps ? ' · ' + deps + ' bağımlılık' : '');
+    let label;
+    if (st.type === 'modpack') label = 'Bu sürümü kur';
+    else label = installed ? 'Yeniden kur' : 'Kur';
     return '<div class="ver-item">' +
       '<div class="ver-item-info"><div class="ver-item-name">' + esc(v.name || v.version_number || 'Sürüm') +
         ' <span class="badge ' + typeCls + '">' + typeLbl + '</span>' +
         (v.version_number && v.name && v.name !== v.version_number ? ' <span class="badge gray mono">' + esc(v.version_number) + '</span>' : '') + '</div>' +
-        '<div class="ver-item-meta">' + esc(gvTxt || curInst().version) + ' · ' + fmtDate(v.date_published) +
-          (size ? ' · ' + size : '') + (deps ? ' · ' + deps + ' zorunlu bağımlılık otomatik kurulur' : '') + '</div></div>' +
-      (busy
-        ? '<button class="btn sm soft" disabled><span class="spinner"></span> Kuruluyor</button>'
+        '<div class="ver-item-meta">' + esc(gvTxt || st.mc) + ' · ' + fmtDate(v.date_published) +
+          (size ? ' · ' + size : '') + depTxt + '</div></div>' +
+      (busyAll
+        ? '<button class="btn sm soft" disabled><span class="spinner"></span> ' + (st.type === 'modpack' ? 'Oluşturuluyor' : 'Kuruluyor') + '</button>'
         : '<button class="btn sm ' + (installed ? 'ghost' : 'primary') + '" data-action="mb-install" data-project="' + esc(d.project_id) + '" data-version="' + esc(v.id) + '" ' + (!v.file ? 'disabled' : '') + '>' +
-          ic('download', 14) + ' ' + (installed ? 'Yeniden kur' : 'Kur') + '</button>') +
+          ic('download', 14) + ' ' + esc(label) + '</button>') +
     '</div>';
   }).join('');
-  return back +
+  const badges = [];
+  if (st.type === 'mod') {
+    if (st.loaderLabel) badges.push('<span class="badge accent">' + esc(st.loaderLabel) + '</span>');
+    badges.push('<span class="badge gray mono">MC ' + esc(st.mc) + '</span>');
+    badges.push('<span class="badge purple">' + versions.length + ' uyumlu sürüm</span>');
+  } else if (st.type === 'plugin') {
+    badges.push('<span class="badge accent">Paper</span>');
+    badges.push('<span class="badge gray mono">MC ' + esc(st.mc) + '</span>');
+    badges.push('<span class="badge purple">' + versions.length + ' uyumlu sürüm</span>');
+  } else if (st.type === 'modpack') {
+    badges.push('<span class="badge purple">' + ic('package', 11) + ' Yeni örnek oluşturur</span>');
+    badges.push('<span class="badge gray mono">MC ' + esc(st.mc) + '</span>');
+    badges.push('<span class="badge accent">' + versions.length + ' uyumlu paket sürümü</span>');
+  } else {
+    badges.push('<span class="badge accent">' + esc(typeInfo.label) + '</span>');
+    if (st.type === 'shader') badges.push('<span class="badge purple">Iris / OptiFine</span>');
+    badges.push('<span class="badge gray mono">MC ' + esc(st.mc) + '</span>');
+    badges.push('<span class="badge purple">' + versions.length + ' uyumlu sürüm</span>');
+  }
+  const verBadge = st.type === 'mod'
+    ? esc(st.mc) + ' · ' + esc(st.loaderLabel)
+    : (st.type === 'plugin' ? esc(st.mc) + ' · Paper' : 'MC ' + esc(st.mc));
+  const firstLabel = st.type === 'modpack' && versions.length
+    ? 'En yeni paketi kur (' + (versions[0].name || versions[0].version_number || 'sürüm') + ')'
+    : (installed ? 'Yeniden kur' : (versions.length && versions[0].version_type !== 'release' ? 'En yeni sürümü kur' : 'Son sürümü kur'));
+  const noneMsg = d.message
+    ? 'Bu içerik kurulamadı: <b>' + esc(d.message) + '</b>'
+    : 'Bu ' + esc(typeInfo.label.toLowerCase()) + ' için <b>' + esc(st.mc) + (st.type === 'mod' ? ' / ' + esc(st.loaderLabel) : '') + '</b> ile uyumlu bir sürüm bulunamadı.';
+  const detailHead =
     '<div class="mb-detail-head"><div class="mb-detail-ic">' + iconHtml(d.title, d.icon_url) + '</div>' +
       '<div class="mb-detail-info"><h2>' + esc(d.title) + ' ' +
         (installed ? '<span class="badge green">' + ic('check', 11) + ' Kurulu</span>' : '') + '</h2>' +
         '<div class="mb-detail-meta">' +
-          (d.author ? '<span style="display:inline-flex;align-items:center;gap:5px">' + ic('user', 14) + ' ' + esc(d.author) + '</span>' +
-            '<span class="dot" style="width:3px;height:3px;border-radius:50%;background:var(--dim)"></span>' : '') +
+          (d.author ? '<span style="display:inline-flex;align-items:center;gap:5px">' + ic('user', 14) + ' ' + esc(d.author) + '</span>' : '') +
           '<span style="display:inline-flex;align-items:center;gap:5px">' + ic('download', 14) + ' ' + fmtNum(d.downloads) + ' indirme</span>' +
-          '<span class="badge accent">' + esc(curInst().loader_label) + '</span>' +
-          '<span class="badge gray mono">MC ' + esc(curInst().version) + '</span>' +
-          '<span class="badge purple">' + versions.length + ' uyumlu sürüm</span>' +
+          badges.join('') +
         '</div>' +
         (cats.length ? '<div class="mb-detail-meta" style="margin-top:8px">' + cats.map((c) => '<span class="cat">' + esc(c) + '</span>').join('') + '</div>' : '') +
       '</div>' +
-      '<div style="flex:none;display:flex;flex-direction:column;gap:7px;align-items:flex-end">' +
-        (versions.length ? mbInstallBtnHtml(d.project_id, versions[0].id, installed ? 'Yeniden kur' : (versions[0].version_type === 'release' ? 'Son sürümü kur' : 'En yeni sürümü kur'), installed ? 'btn ghost' : 'btn primary') : '') +
+      '<div class="mb-detail-actions">' +
+        (versions.length ? mbInstallBtnHtml(d.project_id, versions[0].id, firstLabel, installed ? 'btn ghost' : 'btn primary') : '') +
         '<div class="link-row" style="justify-content:flex-end">' + links.join('') + '</div>' +
-      '</div></div>' +
+      '</div></div>';
+  return back + detailHead +
     '<p class="mb-detail-desc">' + esc(descText) + '</p>' +
     '<div class="mb-note" style="margin-top:8px">' + ic('external', 14) + '<span>Ayrıntılı açıklama, galeri ve değişiklik günlüğü için sağ üstteki <b>Modrinth</b> bağlantısını kullanabilirsin.</span></div>' +
-    '<div class="sec-title">' + ic('layers', 16) + ' Uyumlu sürümler <span class="badge gray">' + esc(curInst().version) + ' · ' + esc(curInst().loader_label) + '</span></div>' +
+    '<div class="sec-title">' + ic('layers', 16) + ' Uyumlu sürümler <span class="badge gray">' + verBadge + '</span></div>' +
     (verItems
       ? '<div class="ver-list">' + verItems + '</div>'
-      : noticeHtml('warn', 'Bu modun <b>' + esc(curInst().version) + ' / ' + esc(curInst().loader_label) + '</b> ile uyumlu bir sürümü yok.')) +
-    '<div class="mb-note">' + ic('info', 15) + '<span>Kur dediğinde seçilen sürüm ve zorunlu bağımlılıkları örneğinin <span class="mono">mods/</span> klasörüne indirilir. Mevcut dünyaların etkilenmez; modu dilediğin zaman devre dışı bırakabilirsin.</span></div>';
+      : noticeHtml('warn', noneMsg)) +
+    '<div class="mb-note">' + ic('info', 15) + '<span>' + (MB_NOTES[st.type] || MB_NOTES.mod) + '</span></div>';
 }
 
 async function mbInstall(projectId, versionId, btn) {
   const st = S.modBrowser;
   if (!st || !projectId || st.installs[projectId]) return;
-  const inst = curInst();
-  if (!inst) { toast('Önce bir örnek oluştur.', 'error'); return; }
+  const meta = mbMeta(st);
+  const typeInfo = contentTypeMeta(st.type);
+  const body = { type: st.type, project_id: projectId, version_id: versionId || null };
+  if (st.type === 'plugin') {
+    if (!st.serverId || !srvById(st.serverId)) { toast('Eklenti sunucusu bulunamadı. Sunucular sayfasından tekrar dene.', 'error', 4200); return; }
+    body.server = st.serverId;
+  } else {
+    const inst = (S.boot.instances || []).find((i) => i.id === st.instId);
+    if (!inst) { toast('Hedef örnek bulunamadı. Örnek silinmiş olabilir.', 'error', 3800); return; }
+    body.instance = inst.id;
+  }
   st.installs[projectId] = true;
-  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Kuruluyor'; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> ' + (st.type === 'modpack' ? 'Oluşturuluyor' : 'Kuruluyor'); }
   try {
-    await api('/api/mods/install', { body: { instance: inst.id, project_id: projectId, version_id: versionId || null } });
+    await api('/api/content/install', { body });
     mbUpdateView();
-    notify('Mod kurulumu başladı...', 'info', 2000);
+    if (st.type === 'modpack') notify('Mod paketi kurulumu başladı... Paket indirilip yeni bir örnek oluşturulacak.', 'info', 3400);
+    else notify(typeInfo.label + ' kurulumu başladı...', 'info', 2200);
+    S.dockHidden = false;
     setTimeout(pollJobs, 150);
   } catch (e) {
     delete st.installs[projectId];
-    toast(e.message, 'error');
+    toast(e.message, 'error', 5200);
     mbUpdateView();
   }
 }

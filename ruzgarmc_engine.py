@@ -94,18 +94,43 @@ def _prog_log(progress, msg):
         progress.log(msg)
 
 
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def sha512_file(path):
+    h = hashlib.sha512()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _hash_matches(path, sha1=None, sha256=None, sha512=None):
+    try:
+        if sha1:
+            return sha1_file(path).lower() == str(sha1).lower(), "sha1"
+        if sha256:
+            return sha256_file(path).lower() == str(sha256).lower(), "sha256"
+        if sha512:
+            return sha512_file(path).lower() == str(sha512).lower(), "sha512"
+    except OSError:
+        return False, ""
+    return None, ""
+
+
 def download_file(url, dest, sha1=None, size=None, progress=None, retries=3,
-                  timeout=90, executable=False):
+                  timeout=90, executable=False, sha256=None, sha512=None):
     """Bir dosyayı indirir. Varsa ve doğruysa atlar. İlerlemeyi progress'e bildirir."""
     dest = Path(dest)
     if dest.exists() and dest.stat().st_size > 0:
-        ok = False
-        if sha1:
-            ok = sha1_file(dest) == sha1
-        elif size:
-            ok = dest.stat().st_size == size
-        else:
-            ok = True
+        ok, _algo = _hash_matches(dest, sha1, sha256, sha512)
+        if ok is None:
+            ok = bool(size) and dest.stat().st_size == size if size else True
         if ok:
             _prog_add_bytes(progress, dest.stat().st_size if size is None else size)
             return dest
@@ -116,7 +141,6 @@ def download_file(url, dest, sha1=None, size=None, progress=None, retries=3,
         _prog_check(progress)
         try:
             req = Request(url, headers={"User-Agent": USER_AGENT})
-            h = hashlib.sha1() if sha1 else None
             with urlopen(req, timeout=timeout) as r, open(part, "wb") as f:
                 while True:
                     _prog_check(progress)
@@ -124,11 +148,10 @@ def download_file(url, dest, sha1=None, size=None, progress=None, retries=3,
                     if not chunk:
                         break
                     f.write(chunk)
-                    if h:
-                        h.update(chunk)
                     _prog_add_bytes(progress, len(chunk))
-            if sha1 and h.hexdigest() != sha1:
-                raise IOError("sha1 uyuşmazlığı")
+            ok, algo = _hash_matches(part, sha1, sha256, sha512)
+            if ok is False:
+                raise IOError("%s uyuşmazlığı" % algo)
             os.replace(part, dest)
             if executable:
                 try:

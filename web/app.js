@@ -43,18 +43,52 @@ async function selectInstance(id) {
       loadWorlds(); loadShots();
       if (S.panelTab === 'log') loadLogs(true);
     }
+    if (S.view === 'mods') {
+      loadContent();
+      if (S.contentType === 'mod') maybeLoadSuggestions();
+    }
     renderView();
   } catch (e) { toast(e.message, 'error'); }
 }
 
-async function openFolder(target, instance) {
-  const body = { target };
+async function openFolder(target, instance, extra = {}) {
+  const body = Object.assign({ target }, extra || {});
   if (instance) body.instance = instance;
   else if (curInst() && ['instance', 'mods', 'saves', 'screenshots', 'logs'].includes(target)) body.instance = curInst().id;
   try {
     const d = await api('/api/open-folder', { body });
     if (!d.ok) toast('Klasör açılamadı: ' + (d.path || target), 'error');
   } catch (e) { toast(e.message, 'error'); }
+}
+
+/* ------------------------------------------------------ dosya seçiciler */
+function pickContentFile() {
+  if (S.contentType === 'mod' && curInst() && !curInst().supports_mods) {
+    toast('Bu örnek Vanilla; mod yüklemek için Fabric/Forge/Quilt/NeoForge örneği gerekir.', 'error', 3800);
+    return;
+  }
+  let inp = document.getElementById('contentFileInput');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file'; inp.id = 'contentFileInput'; inp.className = 'hidden';
+    inp.dataset.change = 'content-file';
+    inp.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(inp);
+  }
+  inp.accept = CONTENT_ACCEPT[S.contentType] || '';
+  inp.value = '';
+  inp.click();
+}
+function pickScreenshotFile() {
+  if (!curInst()) { toast('Önce bir örnek oluştur.', 'info', 2400); return; }
+  if (S.shotUploading) return;
+  const inp = document.getElementById('shotFileInput');
+  if (inp) { inp.value = ''; inp.click(); }
+}
+function pickSkinFile() {
+  if (S.skinUploading) return;
+  const inp = document.getElementById('skinFileInput');
+  if (inp) { inp.value = ''; inp.click(); }
 }
 
 async function stopInstance(instId) {
@@ -89,8 +123,10 @@ async function removeMod(filename) {
   try {
     await api('/api/mods/remove', { body: { instance: inst.id, filename } });
     notify('Mod kaldırıldı: ' + filename, 'success', 2200);
+    S.modsData = null;
     await loadModsData(true);
     await refreshBoot(false);
+    if (S.view === 'mods' && S.contentType === 'mod') await loadContent(true);
     renderView();
     maybeLoadSuggestions();
   } catch (e) { toast(e.message, 'error'); }
@@ -132,7 +168,11 @@ async function doSaveNick() {
   const nick = el.value.trim();
   if (!/^[A-Za-z0-9_]{1,16}$/.test(nick)) { toast('Oyuncu adı 1–16 karakter olmalı; yalnızca harf, rakam ve _ kullan.', 'error', 4200); el.focus(); return; }
   const ok = await saveConfig({ nick }, 'Oyuncu adı güncellendi: ' + nick);
-  if (ok) updateSettingsContent();
+  if (ok) {
+    await refreshBoot(false);
+    updateSettingsContent();
+    if (S.view === 'home') renderView();
+  }
 }
 async function doSaveRepo(runCheck = false) {
   const el = document.getElementById('setRepoInput');
@@ -217,8 +257,16 @@ function handleAction(action, el, ev) {
       return;
     }
     case 'join-server': launchCurrent(ds.address); return;
-    case 'open-mod-browser': openModBrowser(); return;
+    case 'open-mod-browser': openModBrowser({ type: ds.type || S.contentType }); return;
     case 'open-folder': openFolder(ds.target, ds.instance || null); return;
+    case 'open-content-folder': {
+      const ctype = ds.type || S.contentType;
+      const extra = { type: ctype };
+      if (ctype === 'plugin') extra.server = effectivePluginServer();
+      openFolder('content', null, extra);
+      return;
+    }
+    case 'open-srv-folder': openFolder('server', null, { server: ds.id }); return;
     case 'refresh-logs': loadLogs(true); notify('Günlük yenilendi.', 'info', 1400); return;
     case 'panel-tab': {
       S.panelTab = ds.tab;
@@ -239,14 +287,74 @@ function handleAction(action, el, ev) {
       if (hit) startModInstall(ds.project, null, el);
       return;
     }
+
+    /* --- içerik sayfası */
+    case 'content-type': closeCtxMenu(); setContentType(ds.type); return;
+    case 'reload-content': loadContent(true); return;
+    case 'content-upload': pickContentFile(); return;
+    case 'content-remove': {
+      const meta = contentTypeMeta(S.contentType);
+      openConfirm({
+        title: meta.label + ' kaldırılsın mı?',
+        html: '<span class="mono">' + esc(ds.file) + '</span> dosyası ' + esc(meta.plural) + ' klasöründen silinecek. Bu işlem geri alınamaz.',
+        okText: 'Evet, kaldır', danger: true,
+        onOk: async () => { await removeContentFile(ds.file); return true; },
+      });
+      return;
+    }
+    case 'shot-remove': {
+      openConfirm({
+        title: 'Ekran görüntüsü kaldırılsın mı?',
+        html: '<span class="mono">' + esc(ds.name) + '</span> bu örneğin ekran görüntüleri klasöründen silinecek. Bu işlem geri alınamaz.',
+        okText: 'Evet, kaldır', danger: true,
+        onOk: async () => { await removeScreenshotFile(ds.name); return true; },
+      });
+      return;
+    }
+    case 'shot-pick': pickScreenshotFile(); return;
+
+    /* --- hesap / skin */
+    case 'skin-pick': pickSkinFile(); return;
+    case 'skin-remove': {
+      openConfirm({
+        title: 'Skin kaldırılsın mı?',
+        html: 'Kayıtlı özel skin ve modlu örneklerdeki kopyaları silinecek. Oyunlarda varsayılan görünüm kullanılır.',
+        okText: 'Evet, skini kaldır', danger: true,
+        onOk: async () => { await removeSkinFile(); return true; },
+      });
+      return;
+    }
+
+    /* --- sunucular */
     case 'server-add': addServer(); return;
     case 'server-copy': copyText(ds.address, 'Sunucu adresi kopyalandı.'); return;
     case 'server-remove': {
-      api('/api/servers/remove', { body: { id: ds.id } })
-        .then(() => refreshBoot(false)).then(() => { renderView(); notify('Sunucu kaldırıldı.', 'success', 2000); })
-        .catch((e) => toast(e.message, 'error'));
+      const s = srvById(ds.id);
+      openConfirm({
+        title: (s && s.name ? s.name : 'Sunucu') + ' kaldırılsın mı?',
+        html: 'Bu uzak sunucu kaydı listeden kaldırılacak. Sunucuya ait hiçbir dosya silinmez.',
+        okText: 'Evet, kaldır', danger: true,
+        onOk: async () => {
+          await api('/api/servers/remove', { body: { id: ds.id } });
+          await refreshBoot(false);
+          renderView();
+          notify('Sunucu kaldırıldı.', 'success', 2000);
+          return true;
+        },
+      });
       return;
     }
+    case 'server-edit': openServerForm({ remoteId: ds.id }); return;
+    case 'srv-new': closeCtxMenu(); openServerForm({ software: ds.software || null }); return;
+    case 'srv-settings': openServerForm({ id: ds.id }); return;
+    case 'srv-save': saveServerForm(); return;
+    case 'srv-start': serverStart(ds.id); return;
+    case 'srv-stop': serverStop(ds.id); return;
+    case 'srv-console': openServerConsole(ds.id); return;
+    case 'srv-plugins': openServerPlugins(ds.id); return;
+    case 'srv-delete': serverDelete(ds.id); return;
+    case 'srv-cmd-send': sendServerCommand(); return;
+    case 'srv-log-refresh': loadServerLog(true); return;
 
     case 'ver-play': verPlay(ds.version); return;
     case 'ver-download': startDownload(ds.version); return;
@@ -416,11 +524,100 @@ function handleChange(el) {
             const item = (m.mods || []).find((x) => x.filename === filename);
             if (item) item.enabled = !!d.enabled;
           }
+          if (S.content && S.content.type === 'mod' && S.content._key === contentKey('mod', inst.id, '')) {
+            const it = (S.content.items || []).find((x) => x.filename === filename);
+            if (it) it.enabled = !!d.enabled;
+          }
           refreshBoot(false);
           renderView();
           notify(filename + (d.enabled ? ' etkinleştirildi.' : ' devre dışı bırakıldı.'), 'success', 1900);
         })
         .catch((e) => { el.checked = !want; toast(e.message, 'error'); });
+      return;
+    }
+    case 'content-toggle': {
+      const type = S.contentType;
+      const filename = ds.file;
+      const want = el.checked;
+      const inst = curInst();
+      const body = { type, filename };
+      if (type === 'plugin') {
+        const sid = effectivePluginServer();
+        if (!sid) { el.checked = !want; toast('Eklenti sunucusu bulunamadı.', 'error'); return; }
+        body.server = sid;
+      } else {
+        if (!inst) { el.checked = !want; return; }
+        body.instance = inst.id;
+      }
+      api('/api/content/toggle', { body })
+        .then((d) => {
+          const c = S.content;
+          if (c && (c.items || [])) {
+            const item = (c.items || []).find((x) => x.filename === filename);
+            if (item) item.enabled = !!d.enabled;
+          }
+          if (type === 'mod' && S.modsData && inst && S.modsData.instance_id === inst.id) {
+            const mi = (S.modsData.mods || []).find((x) => x.filename === filename);
+            if (mi) mi.enabled = !!d.enabled;
+          }
+          if (d.restart_required) toast('Değişikliğin etkili olması için sunucuyu yeniden başlat.', 'info', 4600);
+          notify(filename + (d.enabled ? ' etkinleştirildi.' : ' devre dışı bırakıldı.'), 'success', 2000);
+          if (S.view === 'mods' || S.view === 'home') renderView();
+          const g = document.getElementById('installedGrid');
+          if (g && S.view === 'mods') { /* renderView zaten tazeledi */ }
+        })
+        .catch((e) => { el.checked = !want; toast(e.message, 'error'); });
+      return;
+    }
+    case 'plugin-server-select': {
+      S.pluginServer = el.value || null;
+      S.content = null; S.contentLoading = null; S.instFilter = '';
+      if (S.contentType !== 'plugin') S.contentType = 'plugin';
+      renderView();
+      loadContent();
+      return;
+    }
+    case 'content-file': {
+      const f = el.files && el.files[0];
+      el.value = '';
+      if (f) uploadContentFile(f);
+      return;
+    }
+    case 'shot-file': {
+      const f = el.files && el.files[0];
+      el.value = '';
+      if (f) uploadScreenshotFile(f);
+      return;
+    }
+    case 'skin-file': {
+      const f = el.files && el.files[0];
+      el.value = '';
+      if (f) uploadSkinFile(f);
+      return;
+    }
+    case 'srv-field': {
+      const f = S.serverForm; if (!f) return;
+      const key = ds.key;
+      if (key === 'software') { f.software = el.value; const hint = document.getElementById('srvfSwHint'); if (hint) hint.innerHTML = srvSoftwareHintHtml(f); return; }
+      if (key === 'version') { f.version = el.value.trim(); return; }
+      if (key === 'port') {
+        f.port = el.value;
+        const hintEl = document.getElementById('srvfPortHint');
+        if (hintEl) hintEl.textContent = '127.0.0.1:' + (el.value || '25565');
+        return;
+      }
+      if (key === 'max_players') { f.max_players = el.value; return; }
+      f[key] = el.value;
+      return;
+    }
+    case 'srv-flag': {
+      const f = S.serverForm; if (!f) return;
+      const key = ds.key; if (!key) return;
+      f[key] = !!el.checked;
+      if (key === 'online_mode') {
+        const w = document.getElementById('srvfOfflineWarn');
+        if (w) w.classList.toggle('hidden', !f.online_mode);
+      }
       return;
     }
     case 'set-start-view':
@@ -487,10 +684,26 @@ function handleInput(el) {
       clearTimeout(searchDebounce);
       searchDebounce = setTimeout(() => rerenderKeepInput('[data-input="panel-filter"]'), 140);
       return;
-    case 'installed-filter':
+    case 'installed-filter': {
       S.instFilter = val;
-      if (S.modsData) { const g = document.getElementById('installedGrid'); if (g) g.innerHTML = renderInstalledGrid(S.modsData); }
+      const g = document.getElementById('installedGrid');
+      const c = currentContentData();
+      if (g && c) g.innerHTML = renderContentGrid(c);
       return;
+    }
+    case 'srv-field': {
+      const f = S.serverForm; if (!f) return;
+      const key = el.dataset.key || '';
+      if (key === 'port') {
+        f.port = val;
+        const hintEl = document.getElementById('srvfPortHint');
+        if (hintEl) hintEl.textContent = '127.0.0.1:' + (val || '25565');
+        return;
+      }
+      if (key === 'max_players') { f.max_players = val; return; }
+      f[key] = val;
+      return;
+    }
     case 'versions-query':
       S.versionsQuery = val; S.versionsLimit = 1000; updateVersionsList();
       return;
@@ -528,6 +741,12 @@ function handleInput(el) {
 /* ------------------------------------------------------------------ klavye */
 function handleKey(ev) {
   const key = ev.key;
+  if ((key === 'Enter' || key === ' ') && ev.target instanceof Element && ev.target.id === 'shotDrop') {
+    ev.preventDefault();
+    if (S.modalKind || S.shotUploading) return;
+    pickScreenshotFile();
+    return;
+  }
   if ((ev.ctrlKey || ev.metaKey) && (key === 'k' || key === 'K')) {
     ev.preventDefault();
     if (S.modalKind === 'modbrowser') {
@@ -555,7 +774,44 @@ function handleKey(ev) {
     else if (id === 'setResW' || id === 'setResH') { ev.preventDefault(); handleAction('save-resolution', ev.target, ev); }
     else if (id === 'editInstName') { ev.preventDefault(); handleAction('edit-save-name', ev.target, ev); }
     else if (id === 'mbQuery') { ev.preventDefault(); clearTimeout(S.modDebounce); runModSearch(true); }
+    else if (id === 'srvCmdInput') { ev.preventDefault(); sendServerCommand(); }
+    else if (id === 'srvfName' || id === 'srvfAddr' || id === 'srvfMotd' || id === 'srvfPort' || id === 'srvfMax') {
+      ev.preventDefault(); if (S.modalKind === 'servermodal') saveServerForm();
+    }
   }
+}
+
+/* --------------------------------------------- ekran görüntüsü yapıştırma */
+function handlePaste(ev) {
+  if (S.modalKind) return;
+  if (S.view !== 'home' || S.panelTab !== 'screenshots' || !curInst()) return;
+  const cd = ev.clipboardData;
+  if (!cd) return;
+  let file = null;
+  const items = cd.items || [];
+  for (const it of items) {
+    if (it && it.kind === 'file' && /^image\/(png|jpeg)$/i.test(it.type || '')) {
+      try { file = it.getAsFile(); } catch (e) { file = null; }
+      if (file) break;
+    }
+  }
+  if (!file && cd.files && cd.files.length) {
+    const f = cd.files[0];
+    if (f && /^image\/(png|jpeg)$/i.test(f.type || '')) file = f;
+  }
+  if (!file) return;
+  ev.preventDefault();
+  if (S.shotUploading) { toast('Zaten bir ekran görüntüsü yükleniyor...', 'info', 2200); return; }
+  uploadScreenshotFile(file, { pasted: true });
+}
+function filesDragEvent(ev) {
+  if (!ev.dataTransfer) return false;
+  const types = ev.dataTransfer.types;
+  if (!types) return false;
+  try { return Array.from(types).includes('Files'); } catch (e) { return false; }
+}
+function clearShotDrag() {
+  $$('.shot-drop.drag').forEach((el) => el.classList.remove('drag'));
 }
 
 /* ------------------------------------------------------------ çıkış işlemi */
@@ -617,6 +873,38 @@ function bindEvents() {
     if (t instanceof Element && t.dataset && t.dataset.input) handleInput(t);
   });
   document.addEventListener('keydown', handleKey);
+  document.addEventListener('paste', handlePaste);
+  document.addEventListener('dragenter', (ev) => {
+    if (!filesDragEvent(ev)) return;
+    const zone = ev.target instanceof Element ? ev.target.closest('#shotDrop') : null;
+    if (zone && !S.shotUploading) { ev.preventDefault(); zone.classList.add('drag'); }
+  });
+  document.addEventListener('dragover', (ev) => {
+    if (!filesDragEvent(ev)) return;
+    ev.preventDefault();
+    const zone = ev.target instanceof Element ? ev.target.closest('#shotDrop') : null;
+    if (zone && !S.shotUploading) {
+      zone.classList.add('drag');
+      if (ev.dataTransfer) { try { ev.dataTransfer.dropEffect = 'copy'; } catch (e) { /* yoksay */ } }
+    }
+  });
+  document.addEventListener('dragleave', (ev) => {
+    if (!filesDragEvent(ev)) return;
+    const zone = ev.target instanceof Element ? ev.target.closest('#shotDrop') : null;
+    if (!zone) return;
+    const rel = ev.relatedTarget;
+    if (!rel || !(rel instanceof Element) || !zone.contains(rel)) zone.classList.remove('drag');
+  });
+  document.addEventListener('drop', (ev) => {
+    if (!filesDragEvent(ev)) return;
+    ev.preventDefault();
+    const zone = ev.target instanceof Element ? ev.target.closest('#shotDrop') : null;
+    clearShotDrag();
+    if (!zone) return;
+    const files = ev.dataTransfer && ev.dataTransfer.files;
+    const f = files && files[0];
+    if (f) uploadScreenshotFile(f);
+  });
   window.addEventListener('resize', () => closeCtxMenu());
   window.addEventListener('beforeunload', () => { /* tarayıcı kapanırken sunucu kendi kendine kapanır */ });
 }

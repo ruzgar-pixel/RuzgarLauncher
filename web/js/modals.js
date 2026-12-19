@@ -6,7 +6,7 @@
 const SETTINGS_SECTIONS = [
   ['general', 'Genel', 'settings', 'başlangıç sekme bildirim dil açılış'],
   ['appearance', 'Görünüm', 'palette', 'tema renk vurgu yıldız parçacık arka plan'],
-  ['account', 'Hesap', 'user', 'nick oyuncu adı kullanıcı offline çevrimdışı'],
+  ['account', 'Hesap', 'user', 'nick oyuncu adı kullanıcı offline çevrimdışı skin karakter görünüm'],
   ['updates', 'Güncellemeler', 'refresh', 'güncelleme github depo repo sürüm release'],
   ['game', 'Oyun', 'gamepad', 'ram bellek çözünürlük pencere java oyun klasörü'],
   ['network', 'Ağ', 'globe', 'indirme bağlantı hız işçi eşzamanlı proxy'],
@@ -16,7 +16,7 @@ const SETTINGS_SECTIONS = [
   ['about', 'Hakkında', 'info', 'hakkında sürüm lisans teşekkür'],
 ];
 const THEME_LABELS = { cyan: 'Neon Cyan', purple: 'Mor', pink: 'Pembe', green: 'Zümrüt', orange: 'Gün Batımı' };
-const START_VIEW_LABELS = { home: 'Ana Sayfa', mods: 'Modlar', servers: 'Sunucular', versions: 'Sürümler', downloads: 'İndirmeler' };
+const START_VIEW_LABELS = { home: 'Ana Sayfa', mods: 'İçerik', servers: 'Sunucular', versions: 'Sürümler', downloads: 'İndirmeler' };
 const LOADER_INFO = {
   vanilla: { name: 'Vanilla', sub: 'Klasik', ic: 'layers' },
   fabric: { name: 'Fabric', sub: 'Hafif & hızlı', ic: 'sparkles' },
@@ -44,9 +44,12 @@ function closeModal() {
   S.modalKind = null;
   S.confirmCb = null;
   if (kind === 'edit') S.editForm = null;
+  if (kind === 'servermodal') { S.serverModal = null; S.serverForm = null; }
   if (kind === 'modbrowser') {
-    loadModsData(true);
-    if (viewIs('mods')) maybeLoadSuggestions();
+    // Tarayıcıdan kurulum yapıldıysa içerik listesi ve mod önerileri tazelenir.
+    if (S.contentType === 'mod') loadModsData(true);
+    if (typeof loadContent === 'function') loadContent(true);
+    if (viewIs('mods') && S.contentType === 'mod') maybeLoadSuggestions();
   }
 }
 function openModalShell(opts) {
@@ -191,9 +194,100 @@ function setAppearance() {
     '</div>';
 }
 
+/* 64×64 / 64×32 skin dokusundan ön görünüm çizer (harici kütüphane yok, canvas). */
+function drawSkinPreview(canvas, img) {
+  if (!canvas || !img) return false;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  if (W !== 64 && W !== 128) return false;
+  const k = W / 64;                 // 128×128 HD skinleri de destekle
+  const legacy = H / k < 64;
+  const scale = 6;
+  canvas.width = 16 * scale; canvas.height = 32 * scale;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = false;
+  const maxY = legacy ? 32 : 64;
+  const rect = (sx, sy, sw, sh, dx, dy, dw, dh) => {
+    if (sx + sw > 64 || sy + sh > maxY) return;
+    try { ctx.drawImage(img, sx * k, sy * k, sw * k, sh * k, dx * scale, dy * scale, dw * scale, dh * scale); }
+    catch (e) { /* sınır dışı */ }
+  };
+  const flip = (sx, sy, sw, sh, dx, dy) => {
+    if (sx + sw > 64 || sy + sh > maxY) return;
+    ctx.save();
+    ctx.translate((dx + sw) * scale, dy * scale);
+    ctx.scale(-1, 1);
+    try { ctx.drawImage(img, sx * k, sy * k, sw * k, sh * k, 0, 0, sw * scale, sh * scale); }
+    catch (e) { /* yoksay */ }
+    ctx.restore();
+  };
+  // Taban katman: baş, gövde, sağ/sol kol, sağ/sol bacak (ön yüzler)
+  rect(8, 8, 8, 8, 4, 0, 8, 8);
+  rect(20, 20, 8, 12, 4, 8, 8, 12);
+  rect(44, 20, 4, 12, 0, 8, 4, 12);
+  rect(4, 20, 4, 12, 4, 20, 4, 12);
+  if (legacy) {
+    flip(44, 20, 4, 12, 12, 8);
+    flip(4, 20, 4, 12, 8, 20);
+  } else {
+    rect(36, 52, 4, 12, 12, 8, 4, 12);
+    rect(20, 52, 4, 12, 8, 20, 4, 12);
+  }
+  // İkinci (şapka / ceket / kol ve bacak süsleri) katman
+  rect(40, 8, 8, 8, 4, 0, 8, 8);
+  rect(20, 36, 8, 12, 4, 8, 8, 12);
+  rect(44, 36, 4, 12, 0, 8, 4, 12);
+  if (legacy) {
+    flip(44, 36, 4, 12, 12, 8);
+  } else {
+    rect(52, 52, 4, 12, 12, 8, 4, 12);
+  }
+  rect(4, 36, 4, 12, 4, 20, 4, 12);
+  if (legacy) {
+    flip(4, 36, 4, 12, 8, 20);
+  } else {
+    rect(4, 52, 4, 12, 8, 20, 4, 12);
+  }
+  return true;
+}
+
+let skinPreviewToken = 0;
+function initSkinPreview() {
+  if (S.modalKind !== 'settings' || S.settingsSection !== 'account') return;
+  const canvas = document.getElementById('skinCanvas');
+  const empty = document.getElementById('skinEmpty');
+  const skin = (S.boot && S.boot.skin) || {};
+  if (!canvas) return;
+  const token = ++skinPreviewToken;
+  if (!skin.exists || !skin.url) {
+    const ctx = canvas.getContext('2d'); if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.classList.add('hidden');
+    if (empty) empty.classList.remove('hidden');
+    return;
+  }
+  const img = new Image();
+  img.onload = () => {
+    if (token !== skinPreviewToken) return;
+    const ok = drawSkinPreview(canvas, img);
+    canvas.classList.toggle('hidden', !ok);
+    if (empty) empty.classList.toggle('hidden', ok);
+  };
+  img.onerror = () => {
+    if (token !== skinPreviewToken) return;
+    canvas.classList.add('hidden');
+    if (empty) empty.classList.remove('hidden');
+  };
+  img.src = skin.url + (skin.url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+}
+
 function setAccount() {
   const cfg = S.boot.config || {};
   const nick = cfg.nick || 'Oyuncu';
+  const skin = S.boot.skin || { exists: false, url: '' };
+  const busy = !!S.skinUploading;
+  const exists = !!skin.exists;
+  setTimeout(initSkinPreview, 0);
   return '<div class="set-h">' + ic('user', 20) + ' Hesap</div>' +
     '<p class="set-hint">RuzgarMC şu anda çevrimdışı (offline) hesapla çalışır: sunuculara seçtiğin oyuncu adıyla bağlanırsın. Orijinal hesap girişi (Microsoft) henüz yok.</p>' +
     '<div class="set-card pad">' +
@@ -203,11 +297,35 @@ function setAccount() {
       '<div class="field" style="margin-top:14px"><label>Oyuncu adı (nick)</label>' +
         '<div class="inline-form"><input class="input" id="setNickInput" value="' + esc(nick) + '" maxlength="16" autocomplete="off" spellcheck="false" placeholder="OyuncuAdi">' +
         '<button class="btn primary" data-action="save-nick">' + ic('check', 15) + ' Kaydet</button></div>' +
-        '<div class="hint">1–16 karakter. Yalnızca harf, rakam ve alt çizgi (_) kullanılabilir. Bu ad oyun içinde ve sunucularda görünür.</div></div>' +
+        '<div class="hint">1–16 karakter. Yalnızca harf, rakam ve alt çizgi (_) kullanılabilir. Bu ad oyun içinde ve sunucularda görünür. Adı değiştirdiğinde skin dosyası da yeni ada kopyalanır.</div></div>' +
+    '</div>' +
+    '<div class="set-card pad skin-card">' +
+      '<div class="set-row-title" style="margin-bottom:10px">' + ic('image', 16) + ' Karakter skini</div>' +
+      '<div class="skin-box">' +
+        '<div class="skin-stage" title="Skin ön görünümü">' +
+          '<canvas id="skinCanvas" class="' + (exists ? '' : 'hidden') + '" width="96" height="192" aria-label="Skin önizleme"></canvas>' +
+          '<div id="skinEmpty" class="skin-empty' + (exists ? ' hidden' : '') + '">' + ic('user', 34) + '<span>Skin yok</span></div>' +
+        '</div>' +
+        '<div class="skin-info">' +
+          '<div class="skin-status">' + (exists
+            ? '<span class="badge green">' + ic('check', 11) + ' Özel skin yüklü</span> <span class="mono muted" style="font-size:12px">skins/' + esc(skin.nick || nick) + '.png</span>'
+            : '<span class="badge gray">Henüz skin yüklenmedi</span>') + '</div>' +
+          '<p class="skin-desc">Klasik <b>64×64</b> (veya eski <b>64×32</b>) Minecraft skin PNG\'si seç. Yüklü bir skini değiştirmek için yeni dosyayı seçmen yeterli; kaldırana kadar saklanır.</p>' +
+          '<div class="link-row">' +
+            '<input type="file" id="skinFileInput" class="hidden" accept="image/png,.png" data-change="skin-file">' +
+            '<button class="btn primary sm" data-action="skin-pick" ' + (busy ? 'disabled' : '') + '>' +
+              (busy ? '<span class="spinner"></span> Yükleniyor...' : ic('upload', 14) + ' ' + (exists ? 'Skini değiştir' : 'Skin yükle')) + '</button>' +
+            (exists ? '<button class="btn ghost sm" data-action="skin-remove" ' + (busy ? 'disabled' : '') + '>' + ic('trash', 14) + ' Skini kaldır</button>' : '') +
+            '<button class="btn ghost sm" data-action="open-folder" data-target="skins">' + ic('folder', 14) + ' Skin klasörü</button>' +
+          '</div>' +
+          '<div class="skin-note">' + ic('info', 14) + '<span><b>Nasıl görünür?</b> Skin, <b>modlu</b> örneklerde (Fabric / Forge / Quilt / NeoForge) CustomSkinLoader modu ile gösterilir; mod eksikse ilk oyunda arka planda otomatik indirilir (internet gerekir). ' +
+            '<b>Vanilla</b> örneklerde özel skin çizilemez; oyun varsayılan görünümü kullanır. Sunucudaki diğer oyuncuların skinini görmesi için sunucunun da skin desteklemesi gerekir (ör. SkinRestorer eklentisi).</span></div>' +
+        '</div>' +
+      '</div>' +
     '</div>' +
     '<div class="set-card pad">' +
       '<div class="set-row-title" style="margin-bottom:5px">Çevrimdışı hesap ne demek?</div>' +
-      '<div class="set-row-desc">Offline modda oyun, premum doğrulaması yapmadan başlatılır. Bu sayede kendi sunucuna (online-mode=false) veya çevrimdışı sunuculara rahatça bağlanabilirsin. Adını değiştirdiğinde oyun içi görünen adın da bir sonraki açılışta değişir.</div>' +
+      '<div class="set-row-desc">Offline modda oyun, premium doğrulaması yapmadan başlatılır. Bu sayede kendi sunucuna (online-mode=false) veya çevrimdışı sunuculara rahatça bağlanabilirsin. Adını değiştirdiğinde oyun içi görünen adın da bir sonraki açılışta değişir.</div>' +
     '</div>';
 }
 
@@ -298,9 +416,11 @@ function setNetwork() {
     '<div class="set-card pad">' +
       '<div class="set-row-title" style="margin-bottom:8px">Bağlantı noktaları</div>' +
       '<div class="kv"><span class="k">Oyun dosyaları & Java</span><span class="v mono">piston-meta.mojang.com · resources.download.minecraft.net</span></div>' +
-      '<div class="kv"><span class="k">Modlar</span><span class="v mono">api.modrinth.com · cdn.modrinth.com</span></div>' +
+      '<div class="kv"><span class="k">İçerik (Modrinth)</span><span class="v mono">api.modrinth.com · cdn.modrinth.com</span></div>' +
       '<div class="kv"><span class="k">Fabric / Quilt</span><span class="v mono">meta.fabricmc.net · meta.quiltmc.org</span></div>' +
       '<div class="kv"><span class="k">Forge / NeoForge</span><span class="v mono">files.minecraftforge.net · maven.neoforged.net</span></div>' +
+      '<div class="kv"><span class="k">Yerel sunucu</span><span class="v mono">fill.papermc.io · meta.fabricmc.net</span></div>' +
+      '<div class="kv"><span class="k">Skin (CustomSkinLoader)</span><span class="v mono">github.com · raw.githubusercontent.com</span></div>' +
     '</div>';
 }
 
@@ -358,7 +478,7 @@ function setPrivacy() {
     '<p class="set-hint">RuzgarMC hiçbir telemetri, reklam veya takip verisi toplamaz. Tüm ayarların ve oyun dosyaların bu bilgisayarda kalır.</p>' +
     '<div class="set-card">' +
       setRow('Telemetri', 'Hiçbir kullanım verisi hiçbir sunucuya gönderilmez.', '<span class="badge green">' + ic('check', 11) + ' Kapalı</span>') +
-      setRow('İnternet erişimi', 'Yalnızca Mojang, Modrinth, Fabric, Quilt, Forge ve NeoForge sunucularına; sen bir şey indirdiğinde veya başlattığında bağlanılır.') +
+      setRow('İnternet erişimi', 'Yalnızca Mojang, Modrinth, Fabric, Quilt, Forge, NeoForge, PaperMC ve CustomSkinLoader (GitHub) sunucularına; sen bir şey indirdiğinde, yüklediğinde veya başlattığında bağlanılır.') +
       setRow('Yapılandırma dosyası', '<span class="mono">' + esc((sys.game_dir || '') + '\\config.json') + '</span>',
         '<button class="btn ghost sm" data-action="copy-diagnostics">' + ic('copy', 14) + ' Tanılama bilgilerini kopyala</button>') +
       setRow('Oyun klasörü', '<span class="mono">' + esc(sys.game_dir || '') + '</span>',
@@ -374,7 +494,7 @@ function setAi() {
   return '<div class="set-h">' + ic('sparkles', 20) + ' Yapay Zekâ</div>' +
     '<p class="set-hint">RuzgarMC\'nin akıllı önerileri cihazında çalışır; harici bir yapay zekâ servisine veri gönderilmez.</p>' +
     '<div class="set-card">' +
-      setRow('Akıllı mod önerileri', 'Seçili örneğin Minecraft sürümüne ve yükleyicisine uygun, en çok indirilen modları Modlar sayfasının üstünde önerir.', toggleSwitch('set-toggle', 'ai_suggestions', cfg.ai_suggestions !== false)) +
+      setRow('Akıllı mod önerileri', 'Seçili örneğin Minecraft sürümüne ve yükleyicisine uygun, en çok indirilen modları İçerik sayfasındaki Modlar sekmesinin üstünde önerir.', toggleSwitch('set-toggle', 'ai_suggestions', cfg.ai_suggestions !== false)) +
     '</div>' +
     '<div class="set-card pad">' +
       '<div class="set-row-title" style="margin-bottom:8px">Öneriler nasıl çalışır?</div>' +
@@ -388,7 +508,7 @@ function setAbout() {
   return '<div class="set-h">' + ic('info', 20) + ' Hakkında</div>' +
     '<div class="set-card pad"><div class="about-card">' +
       '<div class="about-logo">R</div><h3>RuzgarMC Launcher</h3>' +
-      '<p>Kendi sunucun ve bilgisayarın için tasarlanmış modern Minecraft başlatıcısı. Tüm sürümler, Fabric / Forge / Quilt / NeoForge yükleyicileri, Modrinth mod kurulumu ve otomatik Java indirme tek yerde.</p>' +
+      '<p>Kendi sunucun ve bilgisayarın için tasarlanmış modern Minecraft başlatıcısı. Tüm sürümler, Fabric / Forge / Quilt / NeoForge yükleyicileri, Modrinth üzerinden mod / mod paketi / kaynak paketi / shader / veri paketi / eklenti kurulumu, karakter skini değiştirme, kendi yerel sunucunu barındırma (Vanilla, Paper, Fabric) ve otomatik Java indirme tek yerde.</p>' +
       '<div class="about-links">' +
         '<span class="badge accent">Sürüm v' + esc(S.boot.version) + '</span><span class="badge gray">Python + Web</span><span class="badge gray">MIT Lisansı</span>' +
       '</div>' +
@@ -815,6 +935,8 @@ async function submitEditGame() {
   }
 }
 function openConfirm(opts) {
+  // Onay penceresi açık başka bir modalın (ör. sunucu konsolu) üzerine gelir; o modalın durumu sıfırlanır.
+  if (S.modalKind === 'servermodal') { S.serverModal = null; S.serverForm = null; }
   S.confirmCb = opts.onOk || null;
   const body = '<p style="margin:4px 0 0;color:#cfc7e8;font-size:13.5px;line-height:1.65">' + (opts.html || esc(opts.text || '')) + '</p>';
   const foot = '<button class="btn ghost" data-action="close-modal">' + esc(opts.cancelText || 'Vazgeç') + '</button>' +

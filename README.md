@@ -18,12 +18,15 @@ Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft b
 - **Tüm sürümler** — Mojang manifestindeki tüm resmi sürümler (bu sürümde 936: kararlı, snapshot, eski beta/alpha). Sürümler sayfasından tek tıkla **İndir** (sadece dosyaları indir) veya **Oyna** (indir + başlat).
 - **Her sürümle örnek** — Yeni örnek oluştururken Minecraft sürümü açılır listeden (Kararlı / Snapshot / Eski Beta-Alpha gruplu) seçilir; 1.21.11, 1.20.1, 1.12.2, 1.7.10 dâhil hepsi seçilebilir. **Örnek Ayarları**'ndan örneğin Minecraft sürümü, mod yükleyicisi ve yükleyici sürümü sonradan da değiştirilebilir.
 - **Mod yükleyicileri** — Vanilla, **Fabric**, **Forge**, **Quilt**, **NeoForge** (1.20.1 için 47.1.x serisi dâhil). Seçtiğin Minecraft sürümüne uygun yükleyici sürümleri otomatik listelenir (Forge/NeoForge resmi yükleyici ile kurulur).
-- **Mod kurulumu (Modrinth)** — Seçili örneğin **Minecraft sürümü ve yükleyicisiyle uyumlu** modları arar. Tek tıkla kurar; **zorunlu bağımlılıkları otomatik** indirir. Modları arayüzden devre dışı bırakabilir (`mods/` ↔ `mods-disabled/`), silebilir veya Modrinth sayfasını açabilirsin.
+- **İçerik yönetimi (Modrinth + yerel dosya)** — İçerik sayfasındaki sekmelerden **mod, mod paketi (.mrpack), kaynak paketi, shader, veri paketi ve eklenti** kurulur. Modrinth araması hedefin Minecraft sürümü ve yükleyicisiyle (Fabric / Forge / Quilt / NeoForge; eklentilerde Paper) süzülür; tek tıkla kurulur, **zorunlu bağımlılıklar otomatik** indirilir. Bilgisayarındaki `.jar` / `.zip` / `.mrpack` dosyasını da yükleyebilir, kurulu içeriği devre dışı bırakabilir (`<klasör>` ↔ `<klasör>-disabled/`), silebilir veya Modrinth sayfasını açabilirsin. Mod paketleri kendi yükleyicisiyle **yeni bir örnek** olarak kurulur; mod tarayıcısına `Ctrl+K` ile her yerden ulaşılır.
+- **Yerel sunucular (Vanilla / Paper / Fabric)** — Sunucular sayfasından kendi Minecraft sunucunu oluştur: sürüm, yazılım, port, RAM, MOTD, oyuncu sayısı, oyun modu, zorluk, **online mod** (kapalıyken offline/cracked), **beyaz liste** ve EULA onayı. Sunucuyu başlat/durdur, canlı **konsoldan** komut gönder (`list`, `op`, `whitelist add`, `stop` …), günlüğü izle, ayarları düzenle, klasörünü aç. Paper sunuculara İçerik → **Eklentiler** sekmesinden eklenti kur; sunucu çalışırken yapılan değişiklikler için yeniden başlatma gerekir. İlk başlatmada Java ve sunucu dosyaları otomatik indirilir (internet gerekir).
+- **Karakter skini** — Ayarlar → Hesap bölümünden 64×64 (veya eski 64×32) PNG skin yükle; önizlemesini gör, değiştir veya kaldır. Skin, modlu örneklerde (Fabric / Forge / Quilt / NeoForge) **CustomSkinLoader** modu ile gösterilir; mod eksikse ilk oyunda arka planda otomatik kurulur. Vanilla örneklerde özel skin gösterilemez (oyun içi varsayılan görünüm kullanılır).
+- **Ekran görüntüleri** — Ana sayfadaki **Ekran Görüntüleri** sekmesine PNG/JPEG dosyası sürükle-bırak, dosya seç veya panodan yapıştır (`Ctrl+V`); yüklenen görüntüler örneğin `screenshots/` klasörüne kaydedilir, galeride gösterilir ve tek tıkla kaldırılabilir.
 - **Otomatik Java** — Her sürümün istediği Java bileşeni (Java 8 / 17 / 21 / 25 …) sistemde yoksa Mojang'ın resmi çalışma zamanı indirilir ve `runtimes/` altında saklanır. Yine de istersen Ayarlar → Oyun'dan kendi Java yolunu gösterebilirsin.
 - **Örnekler (instances)** — Her örnek kendi modlarını, dünyalarını, ayarlarını ve ekran görüntülerini ayrı bir klasörde tutar. Aynı sürümün modlu ve modsuz hali bir arada durabilir. Örnek Ayarları'ndan sürüm veya yükleyici değiştirildiğinde mevcut modlar silinmeden devre dışı bırakılır (`mods-disabled/`); dünyalar, ayarlar ve kaynak paketleri korunur, yeni sürüm ilk oyunda otomatik indirilir.
-- **Sunucular** — Sık girdiğin sunucuları kaydet; ana sayfadaki hızlı bağlantı alanından veya Sunucular sayfasından tek tıkla katıl (modern sürümlerde Quick Play, eski sürümlerde `--server`).
+- **Sunucular** — Sık girdiğin uzak sunucuları kaydet, düzenle, sil; ana sayfadaki hızlı bağlantı alanından veya Sunucular sayfasından tek tıkla katıl (modern sürümlerde Quick Play, eski sürümlerde `--server`). Aynı sayfada kendi yerel sunucularını oluşturup yönetebilirsin (aşağıya bak).
 - **İndirmeler** — Aktif işler, hız, kalan dosya sayısı, iptal ve ayrıntılı günlük. Kaldığı yerden devam eden (resume) ve SHA-1 doğrulamalı indirme.
-- **Ayarlar** — Genel, Görünüm, Hesap (çevrimdışı nick), Güncellemeler (GitHub Releases kontrolü), Oyun (RAM, çözünürlük, Java), Ağ (eşzamanlı indirme), **Depolama** (önbellek / natives / günlük temizliği, önbellek sınırı), Gizlilik, Yapay Zekâ (akıllı öneriler), Hakkında.
+- **Ayarlar** — Genel, Görünüm, Hesap (çevrimdışı nick + karakter skini), Güncellemeler (GitHub Releases kontrolü), Oyun (RAM, çözünürlük, Java), Ağ (eşzamanlı indirme ve internet isteyen özelliklerin listesi), **Depolama** (önbellek / natives / günlük temizliği, önbellek sınırı), Gizlilik, Yapay Zekâ (akıllı öneriler), Hakkında.
 - **Güncelleme kontrolü** — GitHub deposu adresini girdikten sonra yeni sürüm etiketlerini (release) kontrol eder.
 - **Bağımlılıksız** — Yalnızca Python standart kütüphanesi + HTML/CSS/JS. `pip install` yok, derleme adımı yok.
 - **Android (beta)** — [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher) tabanlı, RuzgarMC adı / simgesi / mor temasıyla yeniden markalanmış ayrı APK (`RuzgarMC-Android-2.0.0-arm64.apk`). Sürüm yönetimi, Java çalışma zamanları, mod kurulumu ve oyunu başlatma FCL çekirdeğinden gelir; PC sürümündeki Python arayüzü Android'de yoktur.
@@ -139,12 +142,18 @@ Varsayılan oyun klasörü: `%APPDATA%\.ruzgarmc` (Windows) / `~/.ruzgarmc` (Lin
 ├── instances/
 │   └── <örnek-id>/
 │       ├── mods/               Etkin modlar (.jar)
-│       ├── mods-disabled/      Devre dışı modlar
-│       ├── mods.json           Mod bilgileri (Modrinth meta verisi)
+│       ├── resourcepacks/      Kaynak paketleri (.zip) + -disabled/ kopyası
+│       ├── shaderpacks/        Shader paketleri (.zip) + -disabled/ kopyası
+│       ├── datapacks/          Veri paketleri (.zip); oyun başlarken dünyalara kopyalanır
+│       ├── content-meta.json   Kurulu içerik bilgileri (Modrinth / yerel meta verisi)
+│       ├── CustomSkinLoader/   Modlu örneklerde karakter skini (LocalSkin/skins/<nick>.png)
 │       ├── saves/              Dünyalar
-│       ├── screenshots/        Ekran görüntüleri
+│       ├── screenshots/        Ekran görüntüleri (yapıştırılanlar dâhil)
 │       ├── logs/               launcher-latest.log, latest.log
 │       └── options.txt vb.     Oyun ayarları
+├── servers/<sunucu-id>/        Yerel sunucu klasörü (jar, libraries, server.properties, eula.txt,
+│                               plugins/, world/ …; ilk başlatmada indirilir)
+├── skins/<nick>.png            Hesap için kayıtlı özel skin
 ├── versions/<sürüm>/           İndirilen sürüm profilleri, client jar, natives
 ├── libraries/                  Paylaşılan kütüphaneler (Maven düzeni)
 ├── assets/                     Varlıklar (ses, dil, doku)
@@ -168,6 +177,8 @@ Varsayılan oyun klasörü: `%APPDATA%\.ruzgarmc` (Windows) / `~/.ruzgarmc` (Lin
 | `resolution` | Oyun penceresi `{width, height}` (`0×0` = varsayılan) | `0×0` |
 | `start_view` | Açılış sekmesi (`home`, `mods`, `servers`, `versions`, `downloads`) | `home` |
 | `repo_url` | GitHub depo adresi (güncelleme kontrolü için) | `""` |
+| `servers` | Kayıtlı uzak ve yerel sunucular (bkz. Yerel Sunucular) | `[]` |
+| `skin_auto` | Modlu örneklere CustomSkinLoader'ı otomatik kur | `true` |
 
 Bu ayarların tamamı uygulama içindeki **Ayarlar** penceresinden değiştirilebilir.
 

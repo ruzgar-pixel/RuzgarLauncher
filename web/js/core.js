@@ -18,6 +18,7 @@ const ICONS = {
   server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 17 9 5 9-5" opacity=".55"/>',
   download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/>',
+  upload: '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/>',
   settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   play: '<path d="M7 4.5v15l13-7.5-13-7.5z" fill="currentColor" stroke="none"/>',
@@ -130,15 +131,35 @@ async function api(path, opts = {}) {
   return data;
 }
 
+/* Ham bayt (dosya) yükleme: gövde Blob/File/ArrayBuffer olarak gönderilir. */
+async function apiRaw(path, data, opts = {}) {
+  const init = {
+    method: 'POST',
+    headers: { 'Content-Type': opts.contentType || 'application/octet-stream' },
+    body: data,
+  };
+  let res;
+  try { res = await fetch(path, init); }
+  catch (e) { throw new Error('Sunucuya bağlanılamadı. Başlatıcı kapanmış olabilir.'); }
+  let out = null;
+  try { out = await res.json(); } catch (e) { out = null; }
+  if (!res.ok) throw new Error((out && out.error) || ('Sunucu hatası (' + res.status + ')'));
+  return out;
+}
+
 /* ---------------------------------------------------------------- durum */
 const S = {
   boot: null,
   view: 'home',
   versions: null, versionsLoading: false, versionsError: null, latest: null,
   modsData: null,
-  worlds: null, shots: null, logs: null,
+  contentType: 'mod', content: null, contentLoading: null,
+  pluginServer: null,
+  worlds: null, shots: null, logs: null, shotUploading: false,
+  skinUploading: false,
   panelTab: 'mods', panelFilter: '',
   instFilter: '',
+  serverModal: null, serverForm: null, srvPollBusy: false, srvPrevState: {},
   versionsFilter: 'all', versionsQuery: '', versionsLimit: 1000,
   jobs: [], knownJobs: new Set(), jobPrev: {}, openLogs: new Set(),
   dockHidden: false,
@@ -238,6 +259,7 @@ function updateAccountChip() {
 }
 function resetInstanceData() {
   S.modsData = null; S.worlds = null; S.shots = null; S.logs = null;
+  S.content = null; S.contentLoading = null;
   S.panelFilter = ''; S.instFilter = '';
   S.suggestions = null; S.suggestionsKey = '';
 }
@@ -282,6 +304,12 @@ async function boot() {
     if (S.view === 'home' && S.panelTab === 'log' && curInst()) loadLogs(true, true);
   }, 2500);
   void logTick;
+  setInterval(() => {
+    if (S.view === 'servers' || S.modalKind === 'servermodal') pollServerStatus();
+  }, 2500);
+  setInterval(() => {
+    if (S.modalKind === 'servermodal' && S.serverModal && S.serverModal.mode === 'console') tickServerConsole();
+  }, 1500);
 }
 
 /* -------------------------------------------------------- veri yükleyiciler */
@@ -313,13 +341,309 @@ async function loadModsData(force = false) {
     const cur = curInst();
     if (!cur || cur.id !== id) return;
     S.modsData = d;
+    if (S.content && S.content.type === 'mod' && S.content._key === contentKey('mod', id, '')) {
+      S.content.items = d.mods || [];
+      S.content.mods = d.mods || [];
+    }
     if (S.view === 'home' || S.view === 'mods') renderView();
-    if (S.view === 'mods') maybeLoadSuggestions();
+    if (S.view === 'mods' && S.contentType === 'mod') maybeLoadSuggestions();
     if (S.modalKind === 'modbrowser' && typeof mbUpdateView === 'function') mbUpdateView();
   } catch (e) {
     if (S.modsData && S.modsData.instance_id === id) return;
     S.modsData = { instance_id: id, mods: [], error: e.message, supports_mods: false };
+    if (S.view === 'home' || S.view === 'mods') renderView();
   }
+}
+
+/* ------------------------------------------- içerik (mod, paket, eklenti...) */
+const CONTENT_JOB_KINDS = ['mod', 'modpack', 'resourcepack', 'shader', 'datapack', 'plugin'];
+const CONTENT_TYPE_META = {
+  mod: { label: 'Mod', plural: 'modlar', icon: 'puzzle', tab: 'Modlar', accept: '.jar', urlPath: 'mod' },
+  modpack: { label: 'Mod paketi', plural: 'mod paketleri', icon: 'package', tab: 'Mod Paketleri', accept: '.mrpack', urlPath: 'modpack' },
+  resourcepack: { label: 'Kaynak paketi', plural: 'kaynak paketleri', icon: 'image', tab: 'Kaynak Paketleri', accept: '.zip', urlPath: 'resourcepack' },
+  shader: { label: 'Shader', plural: 'shader\'lar', icon: 'sparkles', tab: 'Shader\'lar', accept: '.zip', urlPath: 'shader' },
+  datapack: { label: 'Veri paketi', plural: 'veri paketleri', icon: 'database', tab: 'Veri Paketleri', accept: '.zip', urlPath: 'datapack' },
+  plugin: { label: 'Eklenti', plural: 'eklentiler', icon: 'server', tab: 'Eklentiler', accept: '.jar', urlPath: 'plugin' },
+};
+const CONTENT_TAB_ORDER = ['mod', 'modpack', 'resourcepack', 'shader', 'datapack', 'plugin'];
+
+function contentTypeMeta(type) {
+  return CONTENT_TYPE_META[type] || CONTENT_TYPE_META.mod;
+}
+function pluginServers() {
+  return (S.boot && S.boot.servers ? S.boot.servers : []).filter((s) => s.local && s.plugin_capable);
+}
+function effectivePluginServer() {
+  const list = pluginServers();
+  if (!list.length) return '';
+  if (S.pluginServer && list.some((s) => s.id === S.pluginServer)) return S.pluginServer;
+  return list[0].id;
+}
+function contentKey(type, instId, serverId) {
+  return type === 'plugin' ? ('plugin|srv:' + (serverId || '')) : (type + '|inst:' + (instId || ''));
+}
+function currentContentKey() {
+  const type = S.contentType;
+  if (type === 'plugin') return contentKey('plugin', '', effectivePluginServer());
+  const inst = curInst();
+  return contentKey(type, inst ? inst.id : '', '');
+}
+function currentContentData() {
+  if (!S.content) return null;
+  return S.content._key === currentContentKey() ? S.content : null;
+}
+
+async function loadContent(force = false) {
+  const type = S.contentType;
+  const inst = curInst();
+  const srvId = type === 'plugin' ? effectivePluginServer() : '';
+  if (type !== 'plugin' && !inst) { S.content = null; S.contentLoading = null; return; }
+  if (type === 'plugin' && !srvId) { S.content = null; S.contentLoading = null; return; }
+  const key = contentKey(type, type === 'plugin' ? '' : inst.id, srvId);
+  if (type === 'modpack') {
+    // Mod paketleri kurulu liste tutmaz: her kurulum kendi yükleyicisiyle yeni bir örnek açar.
+    if (!force && S.content && S.content._key === key) return;
+    S.content = { _key: key, type: 'modpack', items: [], static: true };
+    S.contentLoading = null;
+    if (S.view === 'mods') renderView();
+    return;
+  }
+  if (!force && S.content && S.content._key === key) return;
+  S.contentLoading = key;
+  if (S.view === 'mods') renderView();
+  const qs = 'type=' + encodeURIComponent(type) + (type === 'plugin'
+    ? '&server=' + encodeURIComponent(srvId)
+    : '&instance=' + encodeURIComponent(inst.id));
+  try {
+    const d = await api('/api/content?' + qs);
+    if (currentContentKey() !== key) return;
+    S.content = Object.assign({}, d, { _key: key });
+    S.contentLoading = null;
+    if (type === 'mod' && inst) {
+      S.modsData = Object.assign({}, d, { instance_id: inst.id, mods: d.items || [] });
+    }
+  } catch (e) {
+    if (currentContentKey() !== key) return;
+    S.content = { _key: key, type, items: [], error: e.message };
+    S.contentLoading = null;
+  }
+  if (S.view === 'mods') renderView();
+  if (S.modalKind === 'modbrowser' && typeof mbUpdateView === 'function') mbUpdateView();
+}
+
+function setContentType(type) {
+  if (!CONTENT_TYPE_META[type]) type = 'mod';
+  if (S.contentType === type) return;
+  S.contentType = type;
+  S.content = null; S.contentLoading = null; S.instFilter = '';
+  renderView();
+  if (type === 'mod') maybeLoadSuggestions();
+  loadContent();
+}
+
+function effectivePluginServerInfo() {
+  const id = effectivePluginServer();
+  return id ? srvById(id) : null;
+}
+
+/* Sunucu tarafındaki bir içerik kurulumu bittiğinde açık önbelleği tazeler. */
+async function reloadContentAfterJob(j) {
+  const res = j.result || {};
+  const type = res.type || j.kind;
+  if (type === 'modpack') {
+    if (j.status === 'done' && (res.instance_id || '')) {
+      // Backend yeni örneği zaten seçili yaptı; bootstrap yeniden alınınca updateBoot örnek verisini sıfırlar.
+      resetInstanceData();
+      await refreshBoot(false);
+      if (S.contentType !== 'modpack') await loadContent(true);
+      else { S.content = null; await loadContent(true); }
+    }
+    return;
+  }
+  if (S.contentType === type) {
+    const inst = curInst();
+    const match = type === 'plugin'
+      ? (S.content && S.content._key === contentKey('plugin', '', res.server_id || S.pluginServer))
+      : (inst && (!res.instance_id || res.instance_id === inst.id));
+    if (match || !S.content) await loadContent(true);
+    else if (S.view === 'mods') { S.content = null; await loadContent(true); }
+  }
+  if (type === 'mod') await loadModsData(true);
+  if (S.modalKind === 'modbrowser' && S.modBrowser && S.modBrowser.type === S.contentType) await loadContent(true);
+}
+
+async function uploadContentFile(file) {
+  if (!file) return;
+  const type = S.contentType;
+  const meta = contentTypeMeta(type);
+  const inst = curInst();
+  const srvId = type === 'plugin' ? effectivePluginServer() : '';
+  const lower = String(file.name || '').toLowerCase();
+  if (type === 'modpack') {
+    if (!inst) { toast('Mod paketi kurmak için önce bir örnek oluştur.', 'info', 3000); openCreateInstance({ loader: 'fabric' }); return; }
+    if (!lower.endsWith('.mrpack')) { toast('Mod paketleri .mrpack (Modrinth) biçiminde olmalı. Modrinth\'ten indirdiğin .mrpack dosyasını seç.', 'error', 4600); return; }
+  } else {
+    const okExt = (type === 'mod' || type === 'plugin') ? lower.endsWith('.jar') : lower.endsWith('.zip');
+    if (!okExt) { toast(meta.label + ' için ' + meta.accept + ' uzantılı bir dosya seç.', 'error', 3800); return; }
+    if (type !== 'plugin' && !inst) { toast('Önce bir örnek oluştur.', 'info', 2600); return; }
+    if (type === 'plugin' && !srvId) { toast('Eklenti yüklemek için Paper yazılımlı bir yerel sunucu gerekir.', 'error', 3600); return; }
+    if (type === 'mod' && inst && !inst.supports_mods) { toast('Bu örnek Vanilla; mod yüklemek için Fabric/Forge örneği gerekir.', 'error', 3600); return; }
+  }
+  const q = new URLSearchParams();
+  q.set('type', type);
+  q.set('filename', file.name || ('dosya' + meta.accept));
+  if (type === 'plugin') q.set('server', srvId); else q.set('instance', inst.id);
+  const btn = document.getElementById('contentUploadBtn');
+  const old = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Yükleniyor...'; }
+  try {
+    const res = await apiRaw('/api/content/upload?' + q.toString(), file, { contentType: 'application/octet-stream' });
+    if (res && res.job_id) {
+      notify('Mod paketi kurulumu başladı...', 'info', 2400);
+      S.dockHidden = false;
+      setTimeout(pollJobs, 150);
+    } else {
+      notify((res.name || res.filename || meta.label) + ' yüklendi.', 'success', 2600);
+      if (res.restart_required) notify('Eklenti yüklendi. Değişikliğin etkili olması için sunucuyu yeniden başlat.', 'info', 5200);
+      await refreshBoot(false);
+      if (type === 'mod') await loadModsData(true);
+      await loadContent(true);
+      if (S.view !== 'downloads') renderView();
+    }
+  } catch (e) {
+    toast(meta.label + ' yüklenemedi: ' + e.message, 'error', 5200);
+  } finally {
+    if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = old; }
+  }
+}
+
+async function removeContentFile(filename) {
+  const type = S.contentType;
+  const meta = contentTypeMeta(type);
+  const inst = curInst();
+  const body = { type, filename };
+  if (type === 'plugin') body.server = effectivePluginServer(); else body.instance = inst ? inst.id : '';
+  try {
+    const res = await api('/api/content/remove', { body });
+    notify(meta.label + ' kaldırıldı: ' + filename, 'success', 2400);
+    if (res && res.restart_required) notify('Değişikliğin etkili olması için sunucuyu yeniden başlat.', 'info', 4600);
+    await refreshBoot(false);
+    if (type === 'mod') { S.modsData = null; await loadModsData(true); maybeLoadSuggestions(); }
+    await loadContent(true);
+    if (S.view !== 'downloads') renderView();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+/* ---------------------------------------------------- ekran görüntüsü / skin */
+async function uploadScreenshotFile(file, opts = {}) {
+  const inst = curInst();
+  if (!inst) { toast('Önce bir örnek oluştur.', 'info', 2400); return; }
+  if (!file) return;
+  if (S.shotUploading) { toast('Zaten bir ekran görüntüsü yükleniyor...', 'info', 2200); return; }
+  const okName = /\.(png|jpe?g)$/i.test(String(file.name || ''));
+  const okType = /^image\/(png|jpeg)$/i.test(String(file.type || ''));
+  if (!okType && !okName) { toast('Yalnızca PNG veya JPEG görüntüler eklenebilir.', 'error', 3600); return; }
+  if (file.size > 60 * 1024 * 1024) { toast('Görüntü çok büyük (en fazla 60 MB).', 'error', 3600); return; }
+  S.shotUploading = true;
+  if (S.view === 'home' && S.panelTab === 'screenshots') renderView();
+  try {
+    const fn = opts.pasted ? '' : (file.name || '');
+    const res = await apiRaw('/api/screenshots/upload?instance=' + encodeURIComponent(inst.id) +
+      '&filename=' + encodeURIComponent(fn), file, { contentType: file.type || 'application/octet-stream' });
+    const cur = curInst();
+    if (cur && cur.id === inst.id) S.shots = { instance_id: inst.id, list: res.screenshots || [] };
+    notify('Ekran görüntüsü eklendi: ' + (res.name || 'görüntü'), 'success', 2800);
+  } catch (e) {
+    toast('Ekran görüntüsü eklenemedi: ' + e.message, 'error', 4600);
+  }
+  S.shotUploading = false;
+  if (S.view === 'home') renderView();
+}
+
+async function removeScreenshotFile(name) {
+  const inst = curInst();
+  if (!inst || !name) return;
+  try {
+    const res = await api('/api/screenshots/remove', { body: { instance: inst.id, name } });
+    const cur = curInst();
+    if (cur && cur.id === inst.id) S.shots = { instance_id: inst.id, list: res.screenshots || [] };
+    notify('Ekran görüntüsü kaldırıldı: ' + name, 'success', 2400);
+    if (S.view === 'home') renderView();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function uploadSkinFile(file) {
+  if (!file || S.skinUploading) return;
+  const okName = /\.png$/i.test(String(file.name || ''));
+  const okType = /^image\/png$/i.test(String(file.type || ''));
+  if (!okName && !okType) { toast('Skin dosyası .png olmalı (64×64 veya 64×32 piksel).', 'error', 4200); return; }
+  if (file.size > 2 * 1024 * 1024) { toast('Skin dosyası çok büyük (en fazla 2 MB).', 'error', 3800); return; }
+  S.skinUploading = true;
+  if (S.modalKind === 'settings' && S.settingsSection === 'account') updateSettingsContent();
+  try {
+    const res = await apiRaw('/api/skin/upload', file, { contentType: 'image/png' });
+    if (S.boot) S.boot.skin = res.skin;
+    const modded = (res.applied && res.applied.modded) || [];
+    if (modded.length) {
+      notify('Skin kaydedildi ve ' + modded.length + ' modlu örneğe uygulandı. CustomSkinLoader gerekirse arka planda indirilir.', 'success', 4600);
+    } else {
+      toast('Skin kaydedildi. Modlu (Fabric/Forge/Quilt/NeoForge) örneklerde görünür; Vanilla örneklerde özel skin gösterilemez.', 'info', 5400);
+    }
+  } catch (e) {
+    toast('Skin yüklenemedi: ' + e.message, 'error', 5400);
+  }
+  S.skinUploading = false;
+  if (S.modalKind === 'settings' && S.settingsSection === 'account') updateSettingsContent();
+  if (S.view === 'home') renderView();
+}
+
+async function removeSkinFile() {
+  try {
+    const res = await api('/api/skin/remove', { body: {} });
+    if (S.boot) S.boot.skin = res.skin;
+    notify('Skin kaldırıldı.', 'success', 2200);
+  } catch (e) { toast(e.message, 'error'); }
+  if (S.modalKind === 'settings' && S.settingsSection === 'account') updateSettingsContent();
+}
+
+/* ------------------------------------------------------ yerel sunucu durumu */
+function srvById(id) {
+  return (S.boot && S.boot.servers ? S.boot.servers : []).find((s) => s.id === id) || null;
+}
+function fmtUptime(sec) {
+  sec = Math.max(0, Math.floor(Number(sec) || 0));
+  if (sec < 60) return sec + ' sn';
+  const m = Math.floor(sec / 60), h = Math.floor(m / 60);
+  if (h <= 0) return (m % 60) + ' dk';
+  return h + ' sa ' + (m % 60) + ' dk';
+}
+async function pollServerStatus(force = false) {
+  if (S.srvPollBusy) return;
+  S.srvPollBusy = true;
+  try {
+    const d = await api('/api/servers/status');
+    if (!S.boot) return;
+    const prev = S.srvPrevState || {};
+    const next = {};
+    let stateChanged = false;
+    for (const s of (d.servers || [])) {
+      next[s.id] = s.state;
+      const before = prev[s.id];
+      if (s.local && before && before !== s.state) {
+        stateChanged = true;
+        if ((before === 'running' || before === 'stopping') && s.state === 'stopped' && before === 'running') {
+          toast((s.name || 'Sunucu') + ' kapandı' + (s.exit_code != null ? ' (çıkış kodu ' + s.exit_code + ')' : '') +
+            (s.last_log ? ' — ' + String(s.last_log).slice(0, 120) : ''), 'info', 5400);
+        }
+      }
+    }
+    S.srvPrevState = next;
+    S.boot.servers = d.servers || [];
+    if (S.view === 'servers') applyServerStatusToDom();
+    else if (S.view === 'home' && S.panelTab === 'servers' && stateChanged) renderView();
+    if (typeof updateServerConsoleState === 'function') updateServerConsoleState();
+  } catch (e) { /* sessiz */ }
+  finally { S.srvPollBusy = false; }
 }
 
 async function loadWorlds(force = false) {
@@ -378,6 +702,7 @@ async function loadStorage(silent = false) {
   if (S.view === 'downloads' && !silent) renderView();
 }
 function maybeLoadSuggestions() {
+  if (S.contentType !== 'mod') return;
   const inst = curInst();
   const cfg = S.boot && S.boot.config;
   if (!inst || !inst.supports_mods || !cfg || !cfg.ai_suggestions) return;
@@ -391,7 +716,7 @@ function maybeLoadSuggestions() {
       if (!cur || cur.id !== inst.id || S.suggestionsKey !== key) return;
       S.suggestions = d.hits || [];
       S.suggestionsLoading = false;
-      if (S.view === 'mods') renderView();
+      if (S.view === 'mods' && S.contentType === 'mod') renderView();
     }).catch(() => {
       if (S.suggestionsKey === key) { S.suggestions = []; S.suggestionsLoading = false; }
     });
@@ -429,9 +754,10 @@ function setView(view, initial = false) {
     if (S.panelTab === 'log') loadLogs(true);
   }
   if (view === 'mods') {
-    loadModsData();
-    maybeLoadSuggestions();
+    loadContent();
+    if (S.contentType === 'mod') maybeLoadSuggestions();
   }
+  if (view === 'servers') pollServerStatus();
   if (view === 'downloads') loadStorage(true);
   if (!initial) {
     const v2 = document.getElementById('view'); if (v2) v2.scrollTop = 0;
@@ -467,23 +793,44 @@ async function verPlay(version) {
     return res;
   } catch (e) { toast(e.message, 'error'); return null; }
 }
-async function startModInstall(projectId, versionId, btnEl) {
-  const inst = curInst();
-  if (!inst) { openCreateInstance(); return; }
+/* Genel içerik kurulumu: mod, kaynak paketi, shader, veri paketi veya eklenti. */
+async function startContentInstall(projectId, versionId, btnEl, opts = {}) {
+  const type = (opts.type && CONTENT_TYPE_META[opts.type]) ? opts.type : (S.contentType || 'mod');
+  const meta = contentTypeMeta(type);
+  const body = { type, project_id: projectId, version_id: versionId || null };
+  if (type === 'plugin') {
+    const srvId = opts.server || effectivePluginServer();
+    if (!srvId) { toast('Eklentiler için önce Paper yazılımlı bir yerel sunucu oluştur.', 'error', 4200); return; }
+    body.server = srvId;
+  } else {
+    const inst = curInst();
+    if (!inst) { openCreateInstance({ loader: 'fabric' }); return; }
+    if (type === 'mod' && !inst.supports_mods) {
+      notify('Bu örnek Vanilla. Mod kurmak için ' + inst.version + ' sürümüyle modlu bir örnek açılıyor...', 'info', 2800);
+      openCreateInstance({ loader: 'fabric', version: inst.version, name: '' });
+      return;
+    }
+    body.instance = inst.id;
+  }
   if (btnEl) {
     btnEl.disabled = true;
-    const old = btnEl.innerHTML;
-    btnEl.innerHTML = '<span class="spinner"></span> Kuruluyor';
-    btnEl.dataset.oldHtml = old;
+    btnEl.dataset.oldHtml = btnEl.innerHTML;
+    btnEl.innerHTML = '<span class="spinner"></span> ' + (type === 'modpack' ? 'Oluşturuluyor' : 'Kuruluyor');
   }
   try {
-    await api('/api/mods/install', { body: { instance: inst.id, project_id: projectId, version_id: versionId || null } });
-    notify('Mod kurulumu başladı...', 'info', 2000);
+    await api('/api/content/install', { body });
+    notify(type === 'modpack'
+      ? 'Mod paketi kurulumu başladı... Paket indirilip yeni bir örnek oluşturulacak.'
+      : meta.label + ' kurulumu başladı...', 'info', type === 'modpack' ? 3200 : 2200);
+    S.dockHidden = false;
     setTimeout(pollJobs, 150);
   } catch (e) {
-    toast(e.message, 'error');
+    toast(e.message, 'error', 4800);
     if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = btnEl.dataset.oldHtml || 'Kur'; }
   }
+}
+function startModInstall(projectId, versionId, btnEl) {
+  return startContentInstall(projectId, versionId, btnEl, { type: 'mod' });
 }
 
 /* --------------------------------------------------------------- işler */
@@ -495,9 +842,12 @@ async function pollJobs() {
 }
 
 let bootRefreshTimer = null;
+let pendingContentJobs = [];
+let needServersRefresh = false;
 function processJobs(jobs) {
   S.jobs = jobs;
   let needBoot = false, needMods = false, needVersions = false;
+  let contentFinished = [];
   for (const j of jobs) {
     if (!S.knownJobs.has(j.id)) {
       S.knownJobs.add(j.id);
@@ -515,12 +865,17 @@ function processJobs(jobs) {
     }
     if (j.status !== p.status && ['done', 'error', 'cancelled'].includes(j.status)) {
       handleJobFinished(j);
-      if (j.kind === 'mod') {
+      if (CONTENT_JOB_KINDS.includes(j.kind)) {
+        contentFinished.push(j);
         needMods = true; needBoot = true;
         if (S.modBrowser) S.modBrowser.installs = {};
       }
       if (j.kind === 'download') { needVersions = true; needBoot = true; }
       if (j.kind === 'launch') needBoot = true;
+      if (j.kind === 'server') {
+        needBoot = true; needServersRefresh = true;
+        setTimeout(pollServerStatus, 200);
+      }
     }
     p.status = j.status; p.phase = j.phase;
     S.jobPrev[j.id] = p;
@@ -528,36 +883,66 @@ function processJobs(jobs) {
   updateDock();
   updateMiniJobs();
   if (S.view === 'downloads') renderView();
-  if (needMods) loadModsData(true);
+  if (needMods && !contentFinished.length) loadModsData(true);
   if (needVersions) {
     S.versions = null;
     if (S.view === 'versions') {
       ensureVersions().then(() => { if (S.view === 'versions') renderView(); }).catch(() => renderView());
     }
   }
+  if (contentFinished.length) pendingContentJobs = pendingContentJobs.concat(contentFinished);
+  const refreshServersNow = needServersRefresh && !needBoot;
+  needServersRefresh = false;
+  if (refreshServersNow) refreshBoot(false).then(() => { if (S.view === 'servers') renderView(); });
   if (needBoot) {
     clearTimeout(bootRefreshTimer);
     bootRefreshTimer = setTimeout(async () => {
+      const done = pendingContentJobs.splice(0);
+      for (const j of done) {
+        try { await reloadContentAfterJob(j); } catch (e) { /* yoksay */ }
+      }
       await refreshBoot(false);
       if (S.modalKind === 'modbrowser' && S.modBrowser && typeof mbUpdateView === 'function') {
-        mbUpdateView();
+        if (!done.length) mbUpdateView();
       }
       if (S.view !== 'downloads') renderView();
       if (S.view === 'home') { loadWorlds(); loadShots(); if (S.panelTab === 'log') loadLogs(true, true); }
+      if (S.modalKind === 'servermodal' && typeof updateServerConsoleState === 'function') updateServerConsoleState();
     }, 250);
   }
 }
 
 function handleJobFinished(j) {
-  if (j.kind === 'mod') {
+  if (CONTENT_JOB_KINDS.includes(j.kind)) {
+    const res = j.result || {};
+    const meta = contentTypeMeta(res.type || j.kind);
+    const label = meta.label;
     if (j.status === 'done') {
-      const names = (j.result && j.result.installed) || [];
-      const label = names.length ? (names.length > 3 ? names.slice(0, 3).join(', ') + ' +' + (names.length - 3) : names.join(', ')) : 'Mod';
-      notify(label + ' kuruldu.', 'success');
+      const names = res.installed || [];
+      if (j.kind === 'modpack') {
+        notify((res.pack ? res.pack + ' ' : 'Mod paketi ') + 'kuruldu' +
+          (names.length ? ' (' + names.join(', ') + ')' : '') + '. Yeni örnek seçildi.', 'success', 4200);
+        if (res.skipped) toast(res.skipped + ' dosya indirilemedi; ayrıntılar için iş günlüğüne bak.', 'info', 5200);
+      } else {
+        const list = names.length ? (names.length > 3 ? names.slice(0, 3).join(', ') + ' +' + (names.length - 3) : names.join(', ')) : label;
+        notify(list + ' kuruldu.', 'success');
+        if (res.restart_required) toast('Eklenti kuruldu. Değişikliğin etkili olması için sunucuyu yeniden başlat.', 'info', 5400);
+      }
     } else if (j.status === 'error') {
-      toast('Mod kurulamadı: ' + (j.error || j.message || 'bilinmeyen hata'), 'error', 5200);
+      toast(label + ' kurulamadı: ' + (j.error || j.message || 'bilinmeyen hata'), 'error', 5600);
     } else if (j.status === 'cancelled') {
-      notify('Mod kurulumu iptal edildi.', 'info');
+      notify(label + ' kurulumu iptal edildi.', 'info');
+    }
+  } else if (j.kind === 'server') {
+    const res = j.result || {};
+    if (j.status === 'done') {
+      S.dockHidden = false;
+      notify((j.title || 'Sunucu').replace('Sunucu başlatılıyor: ', '') + ' çalışıyor: ' +
+        (res.address || '127.0.0.1') + (res.pid ? ' · PID ' + res.pid : ''), 'success', 4200);
+    } else if (j.status === 'error') {
+      toast('Sunucu başlatılamadı: ' + (j.error || j.message || 'bilinmeyen hata'), 'error', 6400);
+    } else if (j.status === 'cancelled') {
+      notify('Sunucu başlatma iptal edildi.', 'info');
     }
   } else if (j.kind === 'download') {
     if (j.status === 'done') notify(j.title + ' tamamlandı.', 'success');

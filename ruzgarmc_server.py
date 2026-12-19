@@ -5,6 +5,7 @@ RuzgarMC - Yerel sunucu ve uygulama durumu
 ==========================================
 Arayüz (web/) ile motor arasındaki JSON API'yi sağlar.
 """
+import hashlib
 import json
 import mimetypes
 import os
@@ -12,14 +13,17 @@ import posixpath
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
 import time
 import traceback
+import zipfile
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 
@@ -51,6 +55,7 @@ DEFAULT_CONFIG = {
     "start_view": "home",
     "notifications": True,
     "ai_suggestions": True,
+    "skin_auto": True,
     "servers": [],
     "instances": [],
     "selected_instance": None,
@@ -59,6 +64,14 @@ DEFAULT_CONFIG = {
 THEMES = ("cyan", "purple", "pink", "green", "orange")
 RAM_VALUES = ("1G", "2G", "3G", "4G", "6G", "8G", "12G", "16G")
 START_VIEWS = ("home", "mods", "servers", "versions", "downloads")
+SERVER_SOFTWARE_LABELS = {"vanilla": "Vanilla", "paper": "Paper", "fabric": "Fabric"}
+SAFE_TOP_DIRS = {"mods", "resourcepacks", "shaderpacks", "config", "defaultconfigs",
+                 "kubejs", "scripts", "global_packs", "datapacks"}
+UPLOAD_LIMITS = {"mod": 350 * 1024 * 1024, "plugin": 350 * 1024 * 1024,
+                 "resourcepack": 500 * 1024 * 1024, "shader": 500 * 1024 * 1024,
+                 "datapack": 500 * 1024 * 1024, "modpack": 900 * 1024 * 1024}
+ZIP_CONTENT_TYPES = ("mod", "plugin", "resourcepack", "shader", "datapack", "modpack")
+RAW_UPLOAD_ROUTES = ("/api/content/upload", "/api/skin/upload", "/api/screenshots/upload")
 
 
 class ApiError(Exception):
@@ -96,6 +109,60 @@ def open_path(path):
         return False
 
 
+def _http_json(url, timeout=30):
+    req = Request(url, headers={"User-Agent": engine.USER_AGENT, "Accept": "application/json"})
+    with urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def _sha512_file(path):
+    h = hashlib.sha512()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _port_free(port):
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("127.0.0.1", int(port)))
+        return True
+    except OSError:
+        return False
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+
+
+class _NullJob:
+    """Arka plan içerik kurulumlarında (ör. CustomSkinLoader) log için hafif iş nesnesi."""
+
+    def __init__(self, log=None):
+        self.message = ""
+        self._log = log
+
+    def log(self, msg, game=False):
+        if self._log:
+            self._log(msg)
+
+
+class _NullProg:
+    def add_bytes(self, n):
+        pass
+
+    def file_done(self):
+        pass
+
+    def check(self):
+        pass
+
+    def log(self, msg):
+        pass
+
+
 # ------------------------------------------------------------------ Job
 class Job:
     def __init__(self, jid, kind, title):
@@ -108,6 +175,7 @@ class Job:
         self.error = None
         self.result = None
         self.instance_id = None
+        self.server_id = None
         self.created = time.time()
         self.started = None
         self.finished = None
@@ -173,6 +241,7 @@ class Job:
                 "error": self.error,
                 "result": self.result,
                 "instance_id": self.instance_id,
+                "server_id": self.server_id,
                 "created": self.created,
                 "started": self.started,
                 "finished": self.finished,
@@ -238,6 +307,11 @@ class App:
         self._loader_cache = {}
         self._storage_cache = (0.0, None)
         self._last_cache_prune = 0.0
+        self.server_lock = threading.RLock()
+        self.server_procs = {}
+        self.server_logs = {}
+        self.server_start_jobs = {}
+        self._csl_fail = set()
         self.quit_callback = None
         self.log_path = self.core.game_dir / "launcher.log"
         try:
@@ -358,6 +432,7 @@ class App:
             "start_view": c.get("start_view") or "home",
             "notifications": bool(c.get("notifications", True)),
             "ai_suggestions": bool(c.get("ai_suggestions", True)),
+            "skin_auto": bool(c.get("skin_auto", True)),
             "repo_url": c.get("repo_url") or "",
             "selected_instance": c.get("selected_instance"),
         }
@@ -365,13 +440,18 @@ class App:
     def update_config(self, patch):
         if not isinstance(patch, dict):
             raise ApiError("Geçersiz ayar verisi.")
+        nick_migrate = None
         with self._config_lock:
             c = self.config
             if "nick" in patch:
                 nick = str(patch["nick"] or "").strip()[:16]
                 if not re.match(r"^[A-Za-z0-9_]{1,16}$", nick):
                     raise ApiError("Oyuncu adı 1-16 karakter olmalı; sadece harf, rakam ve _ kullan.")
+                old_skin_nick = self.skin_nick()
                 c["nick"] = nick
+                new_skin_nick = self.skin_nick()
+                if new_skin_nick != old_skin_nick:
+                    nick_migrate = (old_skin_nick, new_skin_nick)
             if "ram" in patch:
                 ram = str(patch["ram"]).upper()
                 if not re.match(r"^\d{1,3}[GM]$", ram):
@@ -387,6 +467,8 @@ class App:
                 c["notifications"] = bool(patch["notifications"])
             if "ai_suggestions" in patch:
                 c["ai_suggestions"] = bool(patch["ai_suggestions"])
+            if "skin_auto" in patch:
+                c["skin_auto"] = bool(patch["skin_auto"])
             if "download_workers" in patch:
                 try:
                     w = int(patch["download_workers"])
@@ -415,6 +497,8 @@ class App:
             if "repo_url" in patch:
                 c["repo_url"] = str(patch["repo_url"] or "").strip()
             self.save_config()
+        if nick_migrate:
+            self._migrate_skin_nick(*nick_migrate)
         return self._public_config()
 
     # ------------------------------------------------------ instances
@@ -625,91 +709,1246 @@ class App:
         threading.Thread(target=self._run_download_version, args=(job, vid), daemon=True).start()
         return job
 
-    def _run_mod_install(self, job, inst_id, project_id, version_id):
+    def _install_plan(self, job, prog, root, ptype, plan, top_project_id, source="modrinth"):
+        """Çözümlenmiş planı içerik klasörüne indirir ve meta kayıtlarını yazar."""
+        enabled_dir, disabled = mods.content_dirs(root, ptype)
+        meta = mods.load_content_meta(root, ptype)
+        installed = []
+        label = mods.TYPE_LABELS.get(ptype, "İçerik").lower()
+        for item in plan:
+            f = item["file"]
+            fn = f.get("filename") or ("%s%s" % (item["project_id"], mods.UPLOAD_EXT.get(ptype, ".jar")))
+            try:
+                fn = mods.safe_filename(fn)
+            except mods.ModError:
+                fn = "%s%s" % (item["project_id"], mods.UPLOAD_EXT.get(ptype, ".jar"))
+            # aynı projenin eski dosyalarını kaldır
+            for old_fn, old_m in list(meta.items()):
+                if old_m.get("project_id") == item["project_id"] and old_fn != fn:
+                    for folder in (enabled_dir, disabled):
+                        oldp = folder / old_fn
+                        if oldp.exists():
+                            try:
+                                oldp.unlink()
+                            except OSError:
+                                pass
+                    meta.pop(old_fn, None)
+            if (disabled / fn).exists():
+                try:
+                    (disabled / fn).unlink()
+                except OSError:
+                    pass
+            dest = enabled_dir / fn
+            is_dep = bool(top_project_id) and item["project_id"] != top_project_id
+            job.message = "İndiriliyor: %s" % item["name"]
+            job.log("İndiriliyor: %s %s (%s)" % (
+                item["name"], item["version_number"], "bağımlılık" if is_dep else label))
+            engine.download_file(f["url"], dest, f.get("sha1"), f.get("size") or None,
+                                 progress=prog, timeout=180)
+            prog.file_done()
+            meta[fn] = {
+                "project_id": item["project_id"],
+                "slug": item["slug"],
+                "name": item["name"],
+                "description": item["description"],
+                "icon_url": item["icon_url"],
+                "author": item["author"],
+                "version_id": item["version_id"],
+                "version_number": item["version_number"],
+                "version_type": item["version_type"],
+                "source": source,
+                "installed_at": time.time(),
+            }
+            mods.save_content_meta(root, ptype, meta)
+            installed.append(item["name"])
+        # kurulu olmayan eski meta kayıtlarını temizle
+        mods.list_content(root, ptype)
+        return installed
+
+    def _run_content_install(self, job, root, ptype, mc, loader, project_id, version_id,
+                             instance_id=None, server_id=None):
         prog = JobProgress(job)
+        label = mods.TYPE_LABELS.get(ptype, "İçerik")
         try:
             job.status = "running"
             job.started = time.time()
-            inst = self._require_inst(inst_id)
-            loader = inst.get("loader") or "vanilla"
-            if loader not in mods.MODRINTH_LOADER:
-                raise mods.ModError("Bu örnek Vanilla; mod kurmak için Fabric veya Forge örneği oluştur.")
-            mc = inst["version"]
-            job.message = "Mod bilgileri alınıyor..."
-            plan = mods.resolve_plan(project_id, version_id, mc, loader, log=job.log)
+            job.message = "%s bilgileri alınıyor..." % label
+            plan = mods.resolve_plan(project_id, version_id, mc, loader, log=job.log, ptype=ptype)
             if not plan:
-                raise mods.ModError("Bu sürüm (%s / %s) için uyumlu mod bulunamadı." % (mc, loader))
-            idir = self.core.instance_dir(inst_id)
-            mods_dir, disabled = mods.mods_dirs(idir)
-            meta = mods.load_meta(idir)
+                raise mods.ModError("Bu sürüm (%s) için uyumlu %s bulunamadı." % (mc, label.lower()))
             total_size = sum(int((p.get("file") or {}).get("size") or 0) for p in plan)
             prog.add_files(len(plan), total_size)
-            job.message = "Modlar indiriliyor..."
-            installed = []
-            for item in plan:
-                f = item["file"]
-                fn = f.get("filename") or ("%s.jar" % item["project_id"])
-                # aynı projenin eski dosyalarını kaldır
-                for old_fn, old_m in list(meta.items()):
-                    if old_m.get("project_id") == item["project_id"] and old_fn != fn:
-                        for folder in (mods_dir, disabled):
-                            oldp = folder / old_fn
-                            if oldp.exists():
-                                try:
-                                    oldp.unlink()
-                                except OSError:
-                                    pass
-                        meta.pop(old_fn, None)
-                if (disabled / fn).exists():
-                    try:
-                        (disabled / fn).unlink()
-                    except OSError:
-                        pass
-                dest = mods_dir / fn
-                job.message = "İndiriliyor: %s" % item["name"]
-                job.log("İndiriliyor: %s %s (%s)" % (
-                    item["name"], item["version_number"], "bağımlılık" if item["project_id"] != project_id else "mod"))
-                engine.download_file(f["url"], dest, f.get("sha1"), f.get("size") or None,
-                                     progress=prog, timeout=120)
-                prog.file_done()
-                meta[fn] = {
-                    "project_id": item["project_id"],
-                    "slug": item["slug"],
-                    "name": item["name"],
-                    "description": item["description"],
-                    "icon_url": item["icon_url"],
-                    "author": item["author"],
-                    "version_id": item["version_id"],
-                    "version_number": item["version_number"],
-                    "version_type": item["version_type"],
-                    "installed_at": time.time(),
-                }
-                mods.save_meta(idir, meta)
-                installed.append(item["name"])
-            # kurulu olmayan eski meta kayıtlarını temizle
-            mods.list_installed(idir)
-            job.result = {"instance_id": inst_id, "installed": installed}
-            job.message = "%d mod kuruldu" % len(installed)
+            job.message = "%s indiriliyor..." % label
+            installed = self._install_plan(job, prog, root, ptype, plan, project_id)
+            job.result = {"instance_id": instance_id, "server_id": server_id,
+                          "type": ptype, "installed": installed}
+            if server_id and self._server_running(server_id):
+                job.result["restart_required"] = True
+            n = len(installed)
+            msg = "%d %s kuruldu" % (n, label.lower())
+            job.message = msg
             job.log("Kurulum tamam: %s" % ", ".join(installed))
-            job.finish("done", "%d mod kuruldu" % len(installed))
+            job.finish("done", msg)
         except engine.Cancelled:
             job.finish("cancelled", "İptal edildi")
         except Exception as e:  # noqa: BLE001
             job.error = str(e)
             job.log("HATA: %s" % e)
-            job.finish("error", "Mod kurulamadı")
+            job.finish("error", "%s kurulamadı" % label)
 
-    def start_mod_install(self, inst_id, project_id, version_id=None):
+    def start_content_install(self, inst_id, ptype, project_id, version_id=None):
+        ptype = str(ptype or "mod")
+        if ptype not in mods.PROJECT_TYPES or ptype == "plugin":
+            raise ApiError("Geçersiz içerik türü.")
+        if ptype == "modpack":
+            return self.start_modpack_install(inst_id, project_id, version_id)
         inst = self._require_inst(inst_id)
-        if (inst.get("loader") or "vanilla") not in mods.MODRINTH_LOADER:
-            raise ApiError("Bu örnek Vanilla; mod kurmak için Fabric veya Forge örneği oluştur.")
         if not project_id:
             raise ApiError("Proje kimliği gerekli.")
-        job = self.new_job("mod", "Mod kuruluyor")
+        mc = inst["version"]
+        loader = inst.get("loader") or "vanilla"
+        try:
+            mods._check_loader(ptype, loader)
+        except mods.ModError as e:
+            raise ApiError(str(e))
+        job = self.new_job(ptype, "%s kuruluyor" % mods.TYPE_LABELS.get(ptype, "İçerik"))
         job.instance_id = inst_id
-        threading.Thread(target=self._run_mod_install,
-                         args=(job, inst_id, project_id, version_id), daemon=True).start()
+        root = self.core.instance_dir(inst_id)
+        threading.Thread(target=self._run_content_install,
+                         args=(job, root, ptype, mc, loader, project_id, version_id, inst_id, None),
+                         daemon=True).start()
         return job
+
+    def start_mod_install(self, inst_id, project_id, version_id=None):
+        return self.start_content_install(inst_id, "mod", project_id, version_id)
+
+    def start_plugin_install(self, server_id, project_id, version_id=None):
+        srv = self._require_server(server_id)
+        if srv.get("kind") != "local":
+            raise ApiError("Eklentiler yalnızca yerel sunuculara kurulabilir.")
+        if (srv.get("software") or "vanilla") != "paper":
+            raise ApiError("Bu sunucu yazılımı eklenti desteklemiyor. Eklentiler için sunucuyu Paper olarak ayarla.")
+        if not project_id:
+            raise ApiError("Proje kimliği gerekli.")
+        job = self.new_job("plugin", "Eklenti kuruluyor: %s" % (srv.get("name") or ""))
+        job.server_id = server_id
+        job.instance_id = None
+        root = self.server_dir(server_id)
+        threading.Thread(target=self._run_content_install,
+                         args=(job, root, "plugin", srv["version"], "paper", project_id, version_id,
+                               None, server_id), daemon=True).start()
+        return job
+
+    # ------------------------------------------------------------ mod paketleri
+    def _safe_rel_path(self, path, allow_top=None):
+        """Örnek klasörüne göre güvenli göreli yol üretir; şüpheli yollarda ValueError atar."""
+        raw = str(path or "").replace("\\", "/").strip()
+        if not raw or raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+            raise ValueError("geçersiz yol")
+        parts = []
+        for seg in raw.split("/"):
+            if seg in ("", "."):
+                continue
+            if seg == "..":
+                raise ValueError("üst klasöre çıkış")
+            seg = re.sub(r'[<>:"|?*\x00-\x1f]', "_", seg).rstrip(" .")
+            if not seg:
+                raise ValueError("geçersiz ad")
+            if engine.IS_WIN and seg.split(".")[0].upper() in (
+                    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "LPT1", "LPT2", "LPT3"):
+                seg = "_" + seg
+            parts.append(seg)
+        if not parts:
+            raise ValueError("boş yol")
+        if allow_top and parts[0].lower() not in allow_top:
+            raise ValueError("izin verilmeyen klasör")
+        return Path(*parts)
+
+    def start_modpack_install(self, inst_id, project_id, version_id=None, local_path=None, local_name=""):
+        inst = self._require_inst(inst_id) if inst_id else self.current_instance()
+        if not inst:
+            raise ApiError("Önce bir örnek oluştur.")
+        if not local_path and not project_id:
+            raise ApiError("Proje kimliği gerekli.")
+        job = self.new_job("modpack", "Mod paketi kuruluyor")
+        job.instance_id = inst["id"]
+        threading.Thread(target=self._run_modpack_install,
+                         args=(job, inst["id"], project_id, version_id, local_path, local_name),
+                         daemon=True).start()
+        return job
+
+    def _run_modpack_install(self, job, inst_id, project_id, version_id, local_path=None, local_name=""):
+        prog = JobProgress(job)
+        try:
+            job.status = "running"
+            job.started = time.time()
+            inst = self._require_inst(inst_id)
+            base_loader = inst.get("loader") or "vanilla"
+            search_loader = None  # mod paketi kendi yükleyicisiyle yeni örnekte çalışır
+            mc = inst["version"]
+            pack_label = local_name or "Mod paketi"
+            job.message = "Mod paketi bilgileri alınıyor..."
+            if local_path:
+                src = Path(local_path)
+                if not src.exists():
+                    raise RuntimeError("Yüklenen paket dosyası bulunamadı.")
+                pack_path = src
+                prog.add_files(1, src.stat().st_size)
+            else:
+                plan = mods.resolve_plan(project_id, version_id, mc, search_loader, log=job.log, ptype="modpack")
+                if not plan:
+                    raise mods.ModError("Bu sürüm (%s) için uygun mod paketi bulunamadı." % mc)
+                item = plan[0]
+                f = item["file"]
+                pack_label = item["name"]
+                prog.add_files(1, int(f.get("size") or 0))
+                installers = self.core.cache_dir / "installers"
+                installers.mkdir(parents=True, exist_ok=True)
+                pack_path = installers / ("mrpack-" + mods.safe_filename(f.get("filename") or "pack.mrpack"))
+                job.message = "Mod paketi indiriliyor: %s" % pack_label
+                job.log("İndiriliyor: %s %s" % (pack_label, item["version_number"]))
+                engine.download_file(f["url"], pack_path, f.get("sha1"), f.get("size") or None,
+                                     progress=prog, timeout=300)
+                prog.file_done()
+            try:
+                zf = zipfile.ZipFile(pack_path)
+            except Exception:  # noqa: BLE001
+                raise RuntimeError("Paket geçerli bir .mrpack (zip) dosyası değil.")
+            with zf:
+                try:
+                    index = json.loads(zf.read("modrinth.index.json").decode("utf-8"))
+                except Exception:  # noqa: BLE001
+                    raise RuntimeError("Paket içinde modrinth.index.json yok; bu geçerli bir Modrinth mod paketi değil.")
+                if not isinstance(index, dict):
+                    raise RuntimeError("Mod paketi dizini okunamadı.")
+                deps = index.get("dependencies") or {}
+                mc_ver = str(deps.get("minecraft") or mc or "").strip()
+                if not re.match(r"^[A-Za-z0-9._\-]{1,40}$", mc_ver):
+                    raise RuntimeError("Paketteki Minecraft sürümü geçersiz.")
+                loader_name = ""
+                loader_ver = ""
+                for key, lname in (("fabric-loader", "fabric"), ("quilt-loader", "quilt"),
+                                   ("forge", "forge"), ("neoforge", "neoforge")):
+                    if deps.get(key):
+                        loader_name = lname
+                        loader_ver = str(deps.get(key)).strip()
+                        break
+                if not loader_name:
+                    loader_name = "fabric"
+                if loader_ver and not re.match(r"^[A-Za-z0-9._\-+]{1,60}$", loader_ver):
+                    raise RuntimeError("Paketteki yükleyici sürümü geçersiz: %s" % loader_ver)
+                if not loader_ver:
+                    job.log("Pakette yükleyici sürümü belirtilmemiş; en son %s sürümü seçiliyor..." % loader_name)
+                    vers = engine.list_loader_versions(loader_name, mc_ver)
+                    if not vers:
+                        raise RuntimeError("%s %s için yükleyici sürümü bulunamadı." % (loader_name, mc_ver))
+                    loader_ver = vers[0]
+                pack_name = re.sub(r"\s+", " ", str(index.get("name") or pack_label or "Mod Paketi")).strip()
+                pack_name = pack_name[:28].strip() or "Mod Paketi"
+                new_inst = self.create_instance(pack_name, mc_ver, loader_name, loader_ver)
+                new_id = new_inst["id"]
+                job.instance_id = new_id
+                dest_dir = self.core.instance_dir(new_id)
+                dest_dir.mkdir(parents=True, exist_ok=True)
+                for t in ("mod", "resourcepack", "shader", "datapack"):
+                    try:
+                        mods.content_dirs(dest_dir, t)
+                    except Exception:  # noqa: BLE001
+                        pass
+                job.log("Yeni örnek: %s · Minecraft %s · %s %s" % (pack_name, mc_ver, loader_name, loader_ver))
+                # overrides ve client-overrides klasörlerini kopyala
+                for zi in zf.infolist():
+                    if zi.is_dir():
+                        continue
+                    name = zi.filename.replace("\\", "/")
+                    for pref in ("overrides/", "client-overrides/"):
+                        if name.startswith(pref):
+                            try:
+                                relp = self._safe_rel_path(name[len(pref):])
+                            except ValueError:
+                                break
+                            target = (dest_dir / relp).resolve()
+                            try:
+                                target.relative_to(dest_dir.resolve())
+                            except ValueError:
+                                break
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            try:
+                                with zf.open(zi) as src_f, open(target, "wb") as out_f:
+                                    shutil.copyfileobj(src_f, out_f)
+                            except OSError:
+                                pass
+                            break
+                # paket dosyalarını indir
+                files = index.get("files") or []
+                install_files = []
+                total_bytes = 0
+                for fdesc in files:
+                    if not isinstance(fdesc, dict):
+                        continue
+                    env = fdesc.get("env") or {}
+                    if str(env.get("client", "")).lower() == "unsupported":
+                        continue
+                    try:
+                        relp = self._safe_rel_path(fdesc.get("path"), SAFE_TOP_DIRS)
+                    except ValueError as e:
+                        job.log("Atlandı (%s): %s" % (e, fdesc.get("path")))
+                        continue
+                    urls = [u for u in (fdesc.get("downloads") or []) if isinstance(u, str)]
+                    if not urls:
+                        continue
+                    install_files.append((fdesc, relp, urls))
+                    total_bytes += int(fdesc.get("fileSize") or 0)
+                prog.add_files(len(install_files), total_bytes)
+                job.message = "Paket dosyaları indiriliyor (%d)..." % len(install_files)
+                metas = {}
+                done = 0
+                skipped = 0
+                for fdesc, relp, urls in install_files:
+                    prog.check()
+                    target = dest_dir / relp
+                    hashes = fdesc.get("hashes") or {}
+                    sha1 = hashes.get("sha1")
+                    sha512 = str(hashes.get("sha512") or "").lower() or None
+                    try:
+                        size = int(fdesc.get("fileSize") or 0) or None
+                    except Exception:  # noqa: BLE001
+                        size = None
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    ok = False
+                    if target.exists() and target.stat().st_size > 0:
+                        if sha1 and engine.sha1_file(target) == sha1:
+                            ok = True
+                        elif sha512 and _sha512_file(target) == sha512:
+                            ok = True
+                        elif not sha1 and not sha512 and size and target.stat().st_size == size:
+                            ok = True
+                    last_err = None
+                    if not ok:
+                        for u in urls:
+                            try:
+                                if sha512 and not sha1:
+                                    engine.download_file(u, target, None, size, progress=prog,
+                                                         timeout=180, sha512=sha512)
+                                else:
+                                    engine.download_file(u, target, sha1, size, progress=prog, timeout=180)
+                                    if sha512 and _sha512_file(target) != sha512:
+                                        try:
+                                            target.unlink()
+                                        except OSError:
+                                            pass
+                                        raise IOError("sha512 uyuşmazlığı")
+                                ok = True
+                                break
+                            except engine.Cancelled:
+                                raise
+                            except Exception as e:  # noqa: BLE001
+                                last_err = e
+                    if not ok:
+                        skipped += 1
+                        job.log("İndirilemedi, atlandı: %s (%s)" % (relp, last_err))
+                        prog.file_done()
+                        continue
+                    done += 1
+                    prog.file_done()
+                    job.log("Kuruldu: %s" % relp)
+                    if len(relp.parts) == 2:
+                        top = relp.parts[0].lower()
+                        ctype = {"mods": "mod", "resourcepacks": "resourcepack",
+                                 "shaderpacks": "shader"}.get(top)
+                        if ctype:
+                            metas.setdefault(ctype, {})[relp.name] = {
+                                "name": Path(relp.name).stem,
+                                "description": "Mod paketinden kuruldu: %s" % pack_name,
+                                "author": pack_name,
+                                "source": "modpack",
+                                "installed_at": time.time(),
+                            }
+                for ctype, m in metas.items():
+                    meta = mods.load_content_meta(dest_dir, ctype)
+                    meta.update(m)
+                    mods.save_content_meta(dest_dir, ctype, meta)
+                    mods.list_content(dest_dir, ctype)
+                with self._config_lock:
+                    self.config["selected_instance"] = new_id
+                    self.save_config()
+                job.result = {"instance_id": new_id, "pack": pack_name, "type": "modpack",
+                              "files": done, "skipped": skipped, "installed": ["%d dosya" % done]}
+                job.message = "Mod paketi kuruldu: %s" % pack_name
+                job.log("Mod paketi kuruldu: %s (%d dosya%s)" % (
+                    pack_name, done, ", %d atlandı" % skipped if skipped else ""))
+                job.finish("done", "Mod paketi kuruldu: %s" % pack_name)
+        except engine.Cancelled:
+            job.finish("cancelled", "İptal edildi")
+        except Exception as e:  # noqa: BLE001
+            job.error = str(e)
+            job.log("HATA: %s" % e)
+            job.finish("error", "Mod paketi kurulamadı")
+        finally:
+            if local_path:
+                try:
+                    Path(local_path).unlink()
+                except OSError:
+                    pass
+
+    # ------------------------------------------------------ yerel içerik yükleme
+    def content_context(self, inst_id=None, server_id=None, ptype="mod"):
+        if ptype == "plugin":
+            srv = self._require_server(server_id)
+            if srv.get("kind") != "local":
+                raise ApiError("Geçersiz sunucu.")
+            return self.server_dir(server_id), srv["version"], srv.get("software") or "vanilla", {"server_id": server_id}
+        inst = self._require_inst(inst_id)
+        return self.core.instance_dir(inst_id), inst["version"], inst.get("loader") or "vanilla", {"instance_id": inst_id}
+
+    def content_list(self, inst_id=None, server_id=None, ptype="mod"):
+        ptype = str(ptype or "mod")
+        root, mc, loader, ctx = self.content_context(inst_id, server_id, ptype)
+        items = mods.list_content(root, ptype)
+        if ptype == "plugin":
+            loader_label = SERVER_SOFTWARE_LABELS.get(loader, loader)
+        else:
+            loader_label = engine.LOADER_LABELS.get(loader, loader)
+        out = {
+            "type": ptype,
+            "type_label": mods.TYPE_LABELS.get(ptype, ptype),
+            "items": items,
+            "version": mc,
+            "loader": loader,
+            "loader_label": loader_label,
+            "url_path": mods.TYPE_URL_PATH.get(ptype, "mod"),
+            "directory": str(root / mods.CONTENT_SPEC[ptype]["dir"]),
+        }
+        out.update(ctx)
+        if ptype == "mod":
+            out.update({
+                "instance_id": inst_id,
+                "mods": items,
+                "supports_mods": loader in mods.MODRINTH_LOADER,
+                "mods_dir": str(root / "mods"),
+            })
+        elif ptype == "plugin":
+            srv = self._require_server(server_id)
+            out.update({
+                "supports_plugin": (srv.get("software") or "vanilla") == "paper",
+                "server_name": srv.get("name") or "",
+                "server_software": srv.get("software") or "vanilla",
+                "running": self._server_running(server_id),
+            })
+        return out
+
+    def import_content_file(self, inst_id=None, server_id=None, ptype="mod", filename="", tmp_path=None):
+        """Yüklenen yerel dosyayı içerik klasörüne taşır (modpack için kurulum işi başlatır)."""
+        ptype = str(ptype or "mod")
+        if ptype not in mods.PROJECT_TYPES:
+            raise ApiError("Geçersiz içerik türü.")
+        if ptype == "modpack":
+            inst = self._require_inst(inst_id) if inst_id else self.current_instance()
+            if not inst:
+                raise ApiError("Önce bir örnek oluştur.")
+            job = self.start_modpack_install(inst["id"], None, None, local_path=tmp_path, local_name=filename)
+            return {"ok": True, "job_id": job.id, "type": ptype}
+        root, mc, loader, ctx = self.content_context(inst_id, server_id, ptype)
+        if ptype == "mod":
+            try:
+                mods._check_loader("mod", loader)
+            except mods.ModError as e:
+                raise ApiError(str(e))
+        if ptype == "plugin":
+            if loader != "paper":
+                raise ApiError("Bu sunucu yazılımı eklenti desteklemiyor. Eklentiler için sunucuyu Paper olarak ayarla.")
+        safe = mods.sanitize_upload_name(filename, ptype)
+        enabled, _disabled = mods.content_dirs(root, ptype)
+        dest = enabled / safe
+        try:
+            os.replace(str(tmp_path), str(dest))
+        except OSError:
+            shutil.move(str(tmp_path), str(dest))
+        meta = mods.load_content_meta(root, ptype)
+        meta[safe] = {
+            "name": Path(safe).stem,
+            "description": "Yerel dosyadan yüklendi.",
+            "author": "Yerel dosya",
+            "source": "local",
+            "installed_at": time.time(),
+        }
+        mods.save_content_meta(root, ptype, meta)
+        res = {"ok": True, "type": ptype, "filename": safe, "name": Path(safe).stem}
+        res.update(ctx)
+        if ptype == "plugin" and self._server_running(server_id):
+            res["restart_required"] = True
+        return res
+
+    # ------------------------------------------------------------- ekran görüntüleri
+    def save_screenshot_upload(self, inst_id, filename, raw):
+        self._require_inst(inst_id)
+        if not raw or len(raw) < 8:
+            raise ApiError("Boş görüntü.")
+        if len(raw) > 60 * 1024 * 1024:
+            raise ApiError("Görüntü çok büyük (en fazla 60 MB).", 413)
+        if raw[:8] == b"\x89PNG\r\n\x1a\n":
+            ext = ".png"
+        elif raw[:3] == b"\xff\xd8\xff":
+            ext = ".jpg"
+        else:
+            raise ApiError("Yalnızca PNG veya JPEG görüntüler eklenebilir.")
+        folder = self.core.instance_dir(inst_id) / "screenshots"
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%d_%H.%M.%S")
+        base = "yapistirilan-" + stamp
+        if filename:
+            stem = re.sub(r"[^A-Za-z0-9._\- ]+", "_", Path(str(filename)).stem)[:50].strip(" ._")
+            if stem:
+                base = stem + "-" + time.strftime("%Y%m%d-%H%M%S")
+        name = base + ext
+        n = 1
+        while (folder / name).exists():
+            n += 1
+            name = "%s-%d%s" % (base, n, ext)
+        try:
+            (folder / name).write_bytes(raw)
+        except OSError as e:
+            raise ApiError("Görüntü kaydedilemedi: %s" % e)
+        return {"ok": True, "name": name, "screenshots": self.list_screenshots(inst_id)}
+
+    def remove_screenshot(self, inst_id, name):
+        target = self.screenshot_path(inst_id, name)
+        try:
+            target.unlink()
+        except OSError as e:
+            raise ApiError("Görüntü silinemedi: %s" % e)
+        return {"ok": True, "screenshots": self.list_screenshots(inst_id)}
+
+    # ------------------------------------------------------------------ skinler
+    def skin_nick(self):
+        nick = str(self.config.get("nick") or "Oyuncu")
+        nick = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", nick).strip(" .") or "Oyuncu"
+        return nick
+
+    def skin_file(self, nick=None):
+        nick = nick or self.skin_nick()
+        return self.core.game_dir / "skins" / (nick + ".png")
+
+    def skin_info(self):
+        nick = self.skin_nick()
+        p = self.skin_file(nick)
+        exists = p.exists() and p.stat().st_size > 0
+        mtime = p.stat().st_mtime if exists else 0
+        return {"exists": exists, "nick": nick, "mtime": mtime,
+                "url": ("/api/skin?t=%d" % int(mtime * 1000)) if exists else ""}
+
+    def validate_skin_png(self, raw):
+        if not raw or len(raw) < 33 or raw[:8] != b"\x89PNG\r\n\x1a\n":
+            raise ApiError("Geçerli bir PNG dosyası seç.")
+        if raw[12:16] != b"IHDR":
+            raise ApiError("Geçersiz PNG dosyası.")
+        w = int.from_bytes(raw[16:20], "big")
+        h = int.from_bytes(raw[20:24], "big")
+        if w < 64 or h < 32 or w > 1024 or h > 1024 or w % 64 != 0 or not (h == w or h * 2 == w):
+            raise ApiError("Skin boyutu 64×64 (veya 64×32) olmalı. HD skinlerde 128×128, 256×256 gibi tam katları da kabul edilir.")
+        if len(raw) > 2 * 1024 * 1024:
+            raise ApiError("Skin dosyası çok büyük (en fazla 2 MB).")
+        return w, h
+
+    def save_skin_upload(self, raw):
+        self.validate_skin_png(raw)
+        nick = self.skin_nick()
+        folder = self.core.game_dir / "skins"
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = folder / (nick + ".png")
+        tmp = folder / (nick + ".png.tmp")
+        try:
+            tmp.write_bytes(raw)
+            os.replace(tmp, dest)
+        except OSError as e:
+            raise ApiError("Skin kaydedilemedi: %s" % e)
+        applied = self.apply_skin_local()
+        # CustomSkinLoader'ı modlu örneklere arka planda kurmayı dene
+        threading.Thread(target=self._csl_background, daemon=True).start()
+        return {"ok": True, "skin": self.skin_info(), "applied": applied}
+
+    def remove_skin(self):
+        nick = self.skin_nick()
+        p = self.skin_file(nick)
+        if p.exists():
+            try:
+                p.unlink()
+            except OSError:
+                pass
+        with self._config_lock:
+            insts = [dict(i) for i in self.config.get("instances", [])]
+        for inst in insts:
+            lp = self.core.instance_dir(inst["id"]) / "CustomSkinLoader" / "LocalSkin" / "skins" / (nick + ".png")
+            if lp.exists():
+                try:
+                    lp.unlink()
+                except OSError:
+                    pass
+        return {"ok": True, "skin": self.skin_info()}
+
+    def apply_skin_local(self):
+        """Kayıtlı skini tüm örneklerin CustomSkinLoader/LocalSkin klasörüne kopyalar."""
+        nick = self.skin_nick()
+        src = self.skin_file(nick)
+        result = {"copied": [], "modded": []}
+        if not src.exists():
+            return result
+        with self._config_lock:
+            insts = [dict(i) for i in self.config.get("instances", [])]
+        for inst in insts:
+            idir = self.core.instance_dir(inst["id"])
+            local = idir / "CustomSkinLoader" / "LocalSkin" / "skins"
+            try:
+                local.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, local / (nick + ".png"))
+                result["copied"].append(inst["id"])
+                if (inst.get("loader") or "vanilla") in mods.MODRINTH_LOADER:
+                    result["modded"].append(inst["id"])
+            except OSError:
+                pass
+        return result
+
+    def _migrate_skin_nick(self, old_nick, new_nick):
+        """Oyuncu adı değişince kayıtlı skini yeni ada taşır ve örneklerdeki kopyalarını günceller."""
+        if not old_nick or not new_nick or old_nick == new_nick:
+            return
+        old = self.skin_file(old_nick)
+        new = self.skin_file(new_nick)
+        if not old.exists() or new.exists():
+            return
+        try:
+            os.replace(old, new)
+        except OSError:
+            return
+        with self._config_lock:
+            insts = [dict(i) for i in self.config.get("instances", [])]
+        for inst in insts:
+            local = self.core.instance_dir(inst["id"]) / "CustomSkinLoader" / "LocalSkin" / "skins"
+            try:
+                local.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(new, local / (new_nick + ".png"))
+                oldp = local / (old_nick + ".png")
+                if oldp.exists():
+                    oldp.unlink()
+            except OSError:
+                pass
+
+    def _csl_background(self):
+        with self._config_lock:
+            insts = [dict(i) for i in self.config.get("instances", [])]
+        for inst in insts:
+            if (inst.get("loader") or "vanilla") not in mods.MODRINTH_LOADER:
+                continue
+            self._csl_fail.discard(inst.get("id"))
+            self._ensure_csl(inst)
+
+    def _ensure_csl(self, inst, log=None):
+        """Modlu örnekte CustomSkinLoader modunu kurar (varsa atlar)."""
+        loader = inst.get("loader") or "vanilla"
+        if loader not in mods.MODRINTH_LOADER:
+            return False
+        iid = inst.get("id")
+        idir = self.core.instance_dir(iid)
+        meta = mods.load_content_meta(idir, "mod")
+        for fn, m in meta.items():
+            if m.get("project_id") == "idMHQ4n2" or fn.lower().startswith("customskinloader"):
+                if (idir / "mods" / fn).exists() or (idir / "mods-disabled" / fn).exists():
+                    return True
+        if iid in self._csl_fail:
+            return False
+        try:
+            plan = mods.resolve_plan("idMHQ4n2", None, inst["version"], loader, log=log, ptype="mod")
+            if not plan:
+                self._csl_fail.add(iid)
+                return False
+            self._install_plan(_NullJob(log), _NullProg(), idir, "mod", plan, "idMHQ4n2")
+            if log:
+                log("CustomSkinLoader kuruldu (Minecraft %s)." % inst["version"])
+            return True
+        except Exception as e:  # noqa: BLE001
+            self._csl_fail.add(iid)
+            if log:
+                log("CustomSkinLoader kurulamadı (çevrimdışı olabilir): %s" % e)
+            return False
+
+    def _prepare_skin_for_launch(self, inst, log=None):
+        if not self.config.get("skin_auto", True):
+            return
+        nick = self.skin_nick()
+        src = self.skin_file(nick)
+        if not src.exists():
+            return
+        loader = inst.get("loader") or "vanilla"
+        if loader not in mods.MODRINTH_LOADER:
+            return
+        idir = self.core.instance_dir(inst["id"])
+        local = idir / "CustomSkinLoader" / "LocalSkin" / "skins"
+        try:
+            local.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, local / (nick + ".png"))
+        except OSError:
+            pass
+        if log:
+            log("Özel skin hazırlanıyor: %s" % nick)
+        self._ensure_csl(dict(inst), log=log)
+
+    # ------------------------------------------------------------- sunucular
+    def server_dir(self, server_id):
+        return self.core.game_dir / "servers" / str(server_id)
+
+    def _find_server(self, server_id, with_lock=True):
+        with self._config_lock:
+            for s in self.config.get("servers", []):
+                if s.get("id") == server_id:
+                    return s
+        return None
+
+    def _require_server(self, server_id):
+        srv = self._find_server(server_id)
+        if not srv:
+            raise ApiError("Sunucu bulunamadı.", 404)
+        return srv
+
+    def _server_running(self, server_id):
+        with self.server_lock:
+            info = self.server_procs.get(server_id)
+            if not info:
+                return False
+            proc = info.get("proc")
+            return bool(proc is not None and proc.poll() is None)
+
+    def _server_status(self, server_id):
+        with self.server_lock:
+            info = self.server_procs.get(server_id)
+            if not info:
+                return {"running": False, "state": "stopped"}
+            proc = info.get("proc")
+            state = info.get("state") or "stopped"
+            if state == "starting" and proc is None:
+                return {"running": False, "state": "starting"}
+            if proc is not None and proc.poll() is None:
+                return {
+                    "running": True,
+                    "state": "stopping" if info.get("stopping") else "running",
+                    "pid": proc.pid,
+                    "started_at": info.get("started"),
+                    "uptime": int(max(0, time.time() - (info.get("started") or time.time()))),
+                }
+            out = {"running": False, "state": "stopped"}
+            if info.get("exit_code") is not None:
+                out["exit_code"] = info.get("exit_code")
+            if info.get("last_log"):
+                out["last_log"] = info.get("last_log")
+            return out
+
+    def _server_entry_view(self, s):
+        out = dict(s)
+        kind = s.get("kind") or "remote"
+        if kind == "local":
+            port = int(s.get("port") or 25565)
+            out["kind"] = "local"
+            out["local"] = True
+            out["address"] = "127.0.0.1:%d" % port
+            out["software_label"] = SERVER_SOFTWARE_LABELS.get(s.get("software") or "vanilla", s.get("software"))
+            out["plugin_capable"] = (s.get("software") or "vanilla") == "paper"
+            out["directory"] = str(self.server_dir(s["id"]))
+            out.update(self._server_status(s["id"]))
+        else:
+            out["kind"] = "remote"
+            out["local"] = False
+            out["running"] = False
+            out["state"] = "remote"
+            out["address"] = s.get("address") or ""
+        return out
+
+    def servers_view(self):
+        with self._config_lock:
+            srvs = [dict(s) for s in self.config.get("servers", [])]
+        return [self._server_entry_view(s) for s in srvs]
+
+    def add_remote_server(self, name, address):
+        name = str(name or "").strip()[:30]
+        address = str(address or "").strip()[:120]
+        if not address or " " in address:
+            raise ApiError("Geçerli bir sunucu adresi gir (ör. play.sunucu.com).")
+        with self._config_lock:
+            srv = {"id": secrets.token_hex(3), "name": name or address, "address": address, "kind": "remote"}
+            self.config.setdefault("servers", []).append(srv)
+            self.save_config()
+        return self._server_entry_view(srv)
+
+    def _clean_server_fields(self, body, existing=None):
+        ex = existing or {}
+
+        def pick(key, default):
+            return body[key] if key in body else ex.get(key, default)
+
+        name = str(pick("name", "") or "").strip()[:30] or "Yerel Sunucu"
+        software = str(pick("software", "vanilla") or "vanilla").strip().lower()
+        if software not in SERVER_SOFTWARE_LABELS:
+            raise ApiError("Geçersiz sunucu yazılımı.")
+        version = str(pick("version", "") or "").strip()
+        if not version or not re.match(r"^[A-Za-z0-9._\-]{1,40}$", version):
+            raise ApiError("Geçerli bir Minecraft sürümü gir (ör. 1.21.1).")
+        try:
+            port = int(pick("port", 25565))
+        except Exception:  # noqa: BLE001
+            raise ApiError("Geçersiz port.")
+        if port < 1024 or port > 65535:
+            raise ApiError("Port 1024–65535 arasında olmalı (varsayılan 25565).")
+        ram = str(pick("ram", "2G") or "2G").upper()
+        if not re.match(r"^\d{1,3}[GM]$", ram):
+            raise ApiError("Geçersiz RAM değeri.")
+        motd = str(pick("motd", "RuzgarMC Yerel Sunucu") or "RuzgarMC Yerel Sunucu").strip()[:59] or "RuzgarMC Yerel Sunucu"
+        motd = motd.replace("\r", " ").replace("\n", " ")
+        try:
+            max_players = int(pick("max_players", 20))
+        except Exception:  # noqa: BLE001
+            raise ApiError("Geçersiz oyuncu sayısı.")
+        if max_players < 1 or max_players > 200:
+            raise ApiError("Oyuncu sayısı 1–200 arasında olmalı.")
+        gamemode = str(pick("gamemode", "survival") or "survival").strip().lower()
+        if gamemode not in ("survival", "creative", "adventure", "spectator"):
+            raise ApiError("Geçersiz oyun modu.")
+        difficulty = str(pick("difficulty", "normal") or "normal").strip().lower()
+        if difficulty not in ("peaceful", "easy", "normal", "hard"):
+            raise ApiError("Geçersiz zorluk.")
+        online_mode = bool(pick("online_mode", False))
+        whitelist = bool(pick("whitelist", False))
+        return {
+            "name": name, "software": software, "version": version, "port": port,
+            "ram": ram, "motd": motd, "max_players": max_players, "gamemode": gamemode,
+            "difficulty": difficulty, "online_mode": online_mode, "whitelist": whitelist,
+        }
+
+    def _check_port_conflict(self, port, own_id=None):
+        with self._config_lock:
+            for s in self.config.get("servers", []):
+                if s.get("kind") == "local" and s.get("id") != own_id and int(s.get("port") or 25565) == port:
+                    raise ApiError("Bu port (%d) başka bir yerel sunucu tarafından kullanılıyor: %s" % (port, s.get("name")))
+
+    def add_local_server(self, body):
+        if not isinstance(body, dict):
+            raise ApiError("Geçersiz sunucu verisi.")
+        if not body.get("eula"):
+            raise ApiError("Devam etmek için Minecraft EULA'sını kabul etmelisin (minecraft.net/eula).")
+        fields = self._clean_server_fields(body)
+        self._check_port_conflict(fields["port"])
+        srv = {"id": secrets.token_hex(3), "kind": "local", "eula": True}
+        srv.update(fields)
+        srv["address"] = "127.0.0.1:%d" % fields["port"]
+        with self._config_lock:
+            self.config.setdefault("servers", []).append(srv)
+            self.save_config()
+        try:
+            self._write_server_properties(srv)
+        except OSError:
+            pass
+        return self._server_entry_view(srv)
+
+    def update_server(self, body):
+        if not isinstance(body, dict):
+            raise ApiError("Geçersiz sunucu verisi.")
+        srv = self._require_server(body.get("id"))
+        kind = srv.get("kind") or "remote"
+        if kind == "remote":
+            name = str(body.get("name", srv.get("name")) or "").strip()[:30]
+            address = str(body.get("address", srv.get("address")) or "").strip()[:120]
+            if not address or " " in address:
+                raise ApiError("Geçerli bir sunucu adresi gir (ör. play.sunucu.com).")
+            with self._config_lock:
+                srv["name"] = name or address
+                srv["address"] = address
+                self.save_config()
+            return self._server_entry_view(srv)
+        fields = self._clean_server_fields(body, existing=srv)
+        self._check_port_conflict(fields["port"], own_id=srv["id"])
+        running = self._server_running(srv["id"]) or self._server_status(srv["id"]).get("state") == "starting"
+        if running and (fields["software"] != (srv.get("software") or "vanilla") or fields["port"] != int(srv.get("port") or 25565)):
+            raise ApiError("Sunucu çalışırken yazılım ve port değiştirilemez. Önce sunucuyu durdur.", 409)
+        with self._config_lock:
+            srv.update(fields)
+            srv["address"] = "127.0.0.1:%d" % fields["port"]
+            self.save_config()
+        if self.server_dir(srv["id"]).exists():
+            try:
+                self._write_server_properties(srv)
+            except OSError:
+                pass
+        return self._server_entry_view(srv)
+
+    def remove_server(self, server_id, delete_files=False):
+        srv = self._require_server(server_id)
+        if srv.get("kind") == "local":
+            if self._server_status(server_id).get("state") in ("starting", "running", "stopping"):
+                raise ApiError("Çalışan sunucu silinemez. Önce sunucuyu durdur.", 409)
+        with self._config_lock:
+            srvs = self.config.get("servers", [])
+            before = len(srvs)
+            self.config["servers"] = [s for s in srvs if s.get("id") != server_id]
+            self.save_config()
+        if len(self.config["servers"]) == before:
+            raise ApiError("Sunucu bulunamadı.", 404)
+        if delete_files and srv.get("kind") == "local":
+            target = self.server_dir(server_id)
+            if target.exists():
+                try:
+                    shutil.rmtree(target, ignore_errors=True)
+                except OSError:
+                    pass
+        self.server_logs.pop(server_id, None)
+        self.server_procs.pop(server_id, None)
+        return {"ok": True}
+
+    def start_local_server(self, server_id):
+        srv = self._require_server(server_id)
+        if srv.get("kind") != "local":
+            raise ApiError("Yalnızca yerel sunucular başlatılabilir.")
+        state = self._server_status(server_id).get("state")
+        if state in ("starting", "running", "stopping"):
+            raise ApiError("Sunucu zaten çalışıyor veya başlatılıyor.", 409)
+        job = self.new_job("server", "Sunucu başlatılıyor: %s" % (srv.get("name") or ""))
+        job.server_id = server_id
+        with self.server_lock:
+            self.server_start_jobs[server_id] = job.id
+            self.server_procs[server_id] = {"state": "starting", "proc": None, "started": time.time(),
+                                            "stopping": False, "exit_code": None}
+        threading.Thread(target=self._run_server_start, args=(job, server_id), daemon=True).start()
+        return job
+
+    def stop_local_server(self, server_id):
+        srv = self._require_server(server_id)
+        if srv.get("kind") != "local":
+            raise ApiError("Yalnızca yerel sunucular durdurulabilir.")
+        with self.server_lock:
+            info = self.server_procs.get(server_id)
+            proc = info.get("proc") if info else None
+            starting = bool(info and info.get("state") == "starting" and proc is None)
+        if starting:
+            jid = self.server_start_jobs.get(server_id)
+            if jid:
+                try:
+                    self.cancel_job(jid)
+                except Exception:  # noqa: BLE001
+                    pass
+            return {"ok": True, "stopping": True}
+        if proc is None or proc.poll() is not None:
+            raise ApiError("Sunucu çalışmıyor.", 404)
+        with self.server_lock:
+            info["stopping"] = True
+
+        def killer():
+            try:
+                if proc.stdin:
+                    proc.stdin.write("stop\n")
+                    proc.stdin.flush()
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                proc.wait(timeout=12)
+            except Exception:  # noqa: BLE001
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=6)
+                except Exception:  # noqa: BLE001
+                    try:
+                        proc.kill()
+                    except Exception:  # noqa: BLE001
+                        pass
+
+        threading.Thread(target=killer, daemon=True).start()
+        return {"ok": True, "stopping": True}
+
+    def send_server_command(self, server_id, command):
+        srv = self._require_server(server_id)
+        if srv.get("kind") != "local":
+            raise ApiError("Komutlar yalnızca yerel sunuculara gönderilebilir.")
+        command = str(command or "").strip().replace("\r", " ").replace("\n", " ")
+        if not command:
+            raise ApiError("Komut boş olamaz.")
+        if len(command) > 500:
+            raise ApiError("Komut çok uzun.")
+        with self.server_lock:
+            info = self.server_procs.get(server_id)
+            proc = info.get("proc") if info else None
+        if not proc or proc.poll() is not None or not proc.stdin:
+            raise ApiError("Sunucu çalışmıyor.", 409)
+        try:
+            proc.stdin.write(command + "\n")
+            proc.stdin.flush()
+        except Exception as e:  # noqa: BLE001
+            raise ApiError("Komut gönderilemedi: %s" % e)
+        buf = self.server_logs.setdefault(server_id, deque(maxlen=800))
+        buf.append("> " + command)
+        return {"ok": True}
+
+    def _props_escape(self, value):
+        s = str(value)
+        out = []
+        for ch in s:
+            o = ord(ch)
+            if ch in ("\\", "=", ":", "#", "!"):
+                out.append("\\" + ch)
+            elif o > 127:
+                out.append("\\u%04x" % o)
+            else:
+                out.append(ch)
+        return "".join(out)
+
+    def _write_server_properties(self, srv):
+        sdir = self.server_dir(srv["id"])
+        sdir.mkdir(parents=True, exist_ok=True)
+        p = sdir / "server.properties"
+        props = {}
+        if p.exists():
+            try:
+                for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if line.strip() and not line.lstrip().startswith("#") and "=" in line:
+                        k, v = line.split("=", 1)
+                        props[k.strip()] = v.strip()
+            except OSError:
+                pass
+        props.update({
+            "motd": srv.get("motd") or "RuzgarMC Yerel Sunucu",
+            "server-port": str(int(srv.get("port") or 25565)),
+            "max-players": str(int(srv.get("max_players") or 20)),
+            "gamemode": srv.get("gamemode") or "survival",
+            "difficulty": srv.get("difficulty") or "normal",
+            "online-mode": "true" if srv.get("online_mode") else "false",
+            "white-list": "true" if srv.get("whitelist") else "false",
+            "pvp": props.get("pvp", "true"),
+            "level-name": props.get("level-name", "world"),
+            "enable-command-block": props.get("enable-command-block", "true"),
+            "spawn-protection": props.get("spawn-protection", "0"),
+        })
+        lines = ["# RuzgarMC tarafından oluşturuldu"]
+        for k, v in props.items():
+            lines.append("%s=%s" % (k, self._props_escape(v)))
+        p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (sdir / "eula.txt").write_text(
+            "# RuzgarMC yerel sunucu: Minecraft EULA kabul edildi (https://aka.ms/MinecraftEULA)\neula=true\n",
+            encoding="utf-8")
+
+    def server_log(self, server_id, lines=200):
+        self._require_server(server_id)
+        try:
+            lines = max(10, min(1000, int(lines)))
+        except Exception:  # noqa: BLE001
+            lines = 200
+        buf = list(self.server_logs.get(server_id) or [])
+        if not buf:
+            p = self.server_dir(server_id) / "logs" / "ruzgar-latest.log"
+            if p.exists():
+                try:
+                    buf = p.read_text(encoding="utf-8", errors="replace").splitlines()
+                except OSError:
+                    buf = []
+        return {"lines": buf[-lines:], "running": self._server_running(server_id),
+                "state": self._server_status(server_id).get("state")}
+
+    def _run_server_start(self, job, server_id):
+        prog = JobProgress(job)
+        logf = None
+        sdir = self.server_dir(server_id)
+        try:
+            job.status = "running"
+            job.started = time.time()
+            srv = self._require_server(server_id)
+            software = srv.get("software") or "vanilla"
+            mc = srv["version"]
+            port = int(srv.get("port") or 25565)
+            workers = int(self.config.get("download_workers") or 8)
+            sdir.mkdir(parents=True, exist_ok=True)
+            (sdir / "logs").mkdir(parents=True, exist_ok=True)
+            job.log("RuzgarMC %s | yerel sunucu: %s | Minecraft %s | %s" % (
+                VERSION, srv.get("name"), mc, SERVER_SOFTWARE_LABELS.get(software, software)))
+            job.message = "Sunucu sürümü kontrol ediliyor..."
+            try:
+                vjson = engine.resolve_version(self.core, mc, progress=prog)
+            except Exception as e:  # noqa: BLE001
+                raise RuntimeError("Minecraft %s sürümü bulunamadı: %s" % (mc, e))
+            jver = vjson.get("javaVersion") or {}
+            major = int(jver.get("majorVersion") or 8)
+            component = jver.get("component") or engine.java_component_for_major(major)
+            job.message = "Java %s kontrol ediliyor..." % major
+            java, _jm = engine.ensure_java(self.core, component, major, progress=prog, log=job.log,
+                                           config_java=self.config.get("java_path"), workers=min(workers, 6))
+            # Sunucu jar'ı
+            if software == "vanilla":
+                dl = (vjson.get("downloads") or {}).get("server") or {}
+                if not dl.get("url"):
+                    raise RuntimeError("Minecraft %s için vanilla sunucu paketi bulunamadı (çok eski sürümlerde sunucu ayrıca indirilir)." % mc)
+                prog.add_files(1, int(dl.get("size") or 0))
+                jar_name = "server.jar"
+                job.message = "Vanilla sunucu indiriliyor..."
+                job.log("İndiriliyor: Minecraft %s vanilla sunucu" % mc)
+                engine.download_file(dl["url"], sdir / jar_name, dl.get("sha1"), dl.get("size") or None,
+                                     progress=prog, timeout=240)
+                prog.file_done()
+            elif software == "paper":
+                job.message = "Paper derlemesi aranıyor..."
+                try:
+                    builds = _http_json("https://fill.papermc.io/v3/projects/paper/versions/%s/builds" % mc)
+                except HTTPError as e:
+                    if e.code == 404:
+                        raise RuntimeError("Paper, Minecraft %s sürümü için yayınlanmıyor. Ayarlardan sürümü değiştir veya Vanilla/Fabric seç." % mc)
+                    raise RuntimeError("Paper API'sine ulaşılamadı: %s" % e)
+                except Exception as e:  # noqa: BLE001
+                    raise RuntimeError("Paper API'sine ulaşılamadı: %s" % e)
+                if not builds:
+                    raise RuntimeError("Paper %s için derleme bulunamadı. Ayarlardan farklı bir sürüm seç." % mc)
+                def _bid(b):
+                    try:
+                        return int(b.get("id"))
+                    except Exception:  # noqa: BLE001
+                        return -1
+                pool = [b for b in builds if str(b.get("channel") or "STABLE").upper() in ("STABLE", "DEFAULT")] or builds
+                build = sorted(pool, key=_bid, reverse=True)[0]
+                downloads = build.get("downloads") or {}
+                dl = downloads.get("server:default") or next(iter(downloads.values()), None)
+                if not dl or not dl.get("url"):
+                    raise RuntimeError("Paper indirme bağlantısı bulunamadı.")
+                prog.add_files(1, int(dl.get("size") or 0))
+                jar_name = "server.jar"
+                job.message = "Paper indiriliyor (build %s)..." % build.get("id")
+                job.log("İndiriliyor: Paper %s build %s (%s)" % (mc, build.get("id"), dl.get("name")))
+                engine.download_file(dl["url"], sdir / jar_name, dl.get("sha1"), dl.get("size") or None,
+                                     progress=prog, timeout=300,
+                                     sha256=(dl.get("checksums") or {}).get("sha256"))
+                prog.file_done()
+            elif software == "fabric":
+                job.message = "Fabric yükleyici bilgileri alınıyor..."
+                try:
+                    loaders = _http_json("https://meta.fabricmc.net/v2/versions/loader/%s" % mc)
+                except Exception as e:  # noqa: BLE001
+                    raise RuntimeError("Fabric sürümleri alınamadı (%s): %s" % (mc, e))
+                if not loaders:
+                    raise RuntimeError("Fabric, Minecraft %s sürümünü desteklemiyor." % mc)
+                loader_v = (loaders[0].get("loader") or {}).get("version")
+                try:
+                    insts = _http_json("https://meta.fabricmc.net/v2/versions/installer")
+                except Exception as e:  # noqa: BLE001
+                    raise RuntimeError("Fabric yükleyici sürümleri alınamadı: %s" % e)
+                installer_v = next((x.get("version") for x in insts if x.get("stable")), None) or (
+                    insts[0].get("version") if insts else None)
+                if not loader_v or not installer_v:
+                    raise RuntimeError("Fabric yükleyici sürümü bulunamadı.")
+                dl = (vjson.get("downloads") or {}).get("server") or {}
+                if not dl.get("url"):
+                    raise RuntimeError("Minecraft %s için vanilla sunucu paketi bulunamadı." % mc)
+                prog.add_files(2, int(dl.get("size") or 0))
+                job.message = "Fabric sunucu dosyaları indiriliyor..."
+                job.log("İndiriliyor: Minecraft %s server.jar" % mc)
+                engine.download_file(dl["url"], sdir / "server.jar", dl.get("sha1"), dl.get("size") or None,
+                                     progress=prog, timeout=240)
+                prog.file_done()
+                jar_name = "fabric-server-launch.jar"
+                url = "https://meta.fabricmc.net/v2/versions/loader/%s/%s/%s/server/jar" % (mc, loader_v, installer_v)
+                job.log("İndiriliyor: Fabric yükleyici %s (kurulum %s)" % (loader_v, installer_v))
+                engine.download_file(url, sdir / jar_name, None, None, progress=prog, timeout=240)
+                prog.file_done()
+            else:
+                raise RuntimeError("Bilinmeyen sunucu yazılımı.")
+            prog.check()
+            if not _port_free(port):
+                raise RuntimeError("Port %d şu anda kullanımda. Sunucu ayarlarından farklı bir port seç." % port)
+            self._write_server_properties(srv)
+            ram = str(srv.get("ram") or "2G").upper()
+            cmd = [java, "-Xms512M", "-Xmx" + ram, "-jar", jar_name, "nogui"]
+            job.log("Komut: %s" % " ".join(('"%s"' % c if " " in c else c) for c in cmd))
+            log_path = sdir / "logs" / "ruzgar-latest.log"
+            try:
+                logf = open(log_path, "w", encoding="utf-8", errors="replace")
+            except OSError:
+                logf = None
+            kwargs = {}
+            if engine.IS_WIN:
+                kwargs["creationflags"] = 0x08000000
+            job.message = "Sunucu başlatılıyor..."
+            proc = subprocess.Popen(
+                cmd, cwd=str(sdir), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                stdin=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                bufsize=1, **kwargs)
+            buf = self.server_logs.setdefault(server_id, deque(maxlen=800))
+            buf.clear()
+            with self.server_lock:
+                self.server_procs[server_id] = {"state": "running", "proc": proc, "started": time.time(),
+                                                "stopping": False, "exit_code": None, "pid": proc.pid}
+
+            def reader():
+                try:
+                    for line in proc.stdout:  # type: ignore[union-attr]
+                        line = line.rstrip("\r\n")
+                        if not line:
+                            continue
+                        buf.append(line)
+                        try:
+                            if logf:
+                                logf.write(line + "\n")
+                                logf.flush()
+                        except Exception:  # noqa: BLE001
+                            pass
+                except Exception:  # noqa: BLE001
+                    pass
+                finally:
+                    try:
+                        if logf:
+                            logf.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+
+            rt = threading.Thread(target=reader, daemon=True)
+            rt.start()
+
+            def watcher():
+                try:
+                    code = proc.wait()
+                except Exception:  # noqa: BLE001
+                    code = -1
+                rt.join(timeout=2)
+                with self.server_lock:
+                    info = self.server_procs.get(server_id)
+                    if info and info.get("proc") is proc:
+                        info["proc"] = None
+                        info["state"] = "stopped"
+                        info["exit_code"] = code
+                        info["stopping"] = False
+                        try:
+                            info["last_log"] = buf[-1] if buf else ""
+                        except Exception:  # noqa: BLE001
+                            info["last_log"] = ""
+                self.server_start_jobs.pop(server_id, None)
+                job.log("Sunucu kapandı (çıkış kodu %s)." % code)
+
+            threading.Thread(target=watcher, daemon=True).start()
+            job.result = {"server_id": server_id, "pid": proc.pid, "port": port,
+                          "address": "127.0.0.1:%d" % port, "started": True}
+            job.message = "Sunucu çalışıyor — 127.0.0.1:%d" % port
+            job.log("Sunucu çalışıyor (PID %s) · 127.0.0.1:%d" % (proc.pid, port))
+            job.finish("done", "Sunucu çalışıyor — 127.0.0.1:%d" % port)
+        except engine.Cancelled:
+            with self.server_lock:
+                info = self.server_procs.get(server_id)
+                if info and info.get("proc") is None:
+                    info["state"] = "stopped"
+            job.finish("cancelled", "İptal edildi")
+        except Exception as e:  # noqa: BLE001
+            with self.server_lock:
+                info = self.server_procs.get(server_id)
+                if info and info.get("proc") is None:
+                    info["state"] = "stopped"
+                    info["last_log"] = str(e)
+            job.error = str(e)
+            job.log("HATA: %s" % e)
+            job.finish("error", "Sunucu başlatılamadı")
+        finally:
+            self.server_start_jobs.pop(server_id, None)
+            try:
+                if logf and not logf.closed and not self._server_running(server_id):
+                    logf.close()
+            except Exception:  # noqa: BLE001
+                pass
+
 
     def start_launch(self, inst_id, server=None):
         inst = self._require_inst(inst_id)
@@ -751,6 +1990,16 @@ class App:
                 "loader_version": inst.get("loader_version") or "",
             })
             job.log("Başlatılacak sürüm: %s" % version_id)
+            try:
+                self._prepare_skin_for_launch(inst, log=job.log)
+            except Exception as e:  # noqa: BLE001
+                job.log("Skin hazırlanamadı: %s" % e)
+            try:
+                synced = mods.sync_datapacks(inst_dir)
+                if synced:
+                    job.log("Veri paketleri %d dünyaya eşitlendi." % synced)
+            except Exception as e:  # noqa: BLE001
+                job.log("Veri paketi eşitleme atlandı: %s" % e)
             job.message = "Sürüm dosyaları kontrol ediliyor..."
             vjson = engine.resolve_version(core, version_id, progress=prog)
             jver = vjson.get("javaVersion") or {}
@@ -1211,6 +2460,119 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send_bytes(200, data, ctype)
 
+    def _content_ctx(self, app, ptype, inst_id, server_id):
+        """Arama/ayrıntı için (yükleyici, minecraft sürümü) döndürür."""
+        if ptype == "plugin":
+            srv = app._require_server(server_id)
+            if srv.get("kind") != "local":
+                raise ApiError("Eklentiler yalnızca yerel sunuculara kurulabilir.")
+            software = srv.get("software") or "vanilla"
+            if software != "paper":
+                raise ApiError("Bu sunucu yazılımı eklenti desteklemiyor. Eklentiler için sunucuyu Paper olarak ayarla.")
+            return "paper", srv.get("version") or ""
+        inst = app._require_inst(inst_id)
+        loader = inst.get("loader") or "vanilla"
+        mc = inst.get("version") or ""
+        if ptype == "mod" and loader not in mods.MODRINTH_LOADER:
+            raise ApiError("Bu örnek Vanilla; mod kurmak için Fabric veya Forge örneği oluştur.")
+        if ptype == "modpack":
+            return "", mc
+        return loader, mc
+
+    def _raw_body(self, limit, label="dosya"):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            raise ApiError("Boş dosya gönderildi.")
+        if length > limit:
+            raise ApiError("Dosya çok büyük (en fazla %d MB)." % (limit // (1024 * 1024)), 413)
+        data = self.rfile.read(length)
+        if len(data) != length:
+            raise ApiError("Dosya yüklemesi yarıda kesildi.")
+        return data
+
+    def _receive_to_temp(self, limit, prefix):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            raise ApiError("Boş dosya gönderildi.")
+        if length > limit:
+            raise ApiError("Dosya çok büyük (en fazla %d MB)." % (limit // (1024 * 1024)), 413)
+        updir = self.app.core.cache_dir / "uploads"
+        updir.mkdir(parents=True, exist_ok=True)
+        tmp = updir / (prefix + "-" + secrets.token_hex(6) + ".part")
+        head = b""
+        remaining = length
+        try:
+            with open(tmp, "wb") as f:
+                while remaining > 0:
+                    chunk = self.rfile.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        break
+                    if len(head) < 8:
+                        head += chunk[:8 - len(head)]
+                    f.write(chunk)
+                    remaining -= len(chunk)
+        except Exception:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise
+        if remaining > 0:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise ApiError("Dosya yüklemesi yarıda kesildi.")
+        return tmp, length, head
+
+    def _handle_raw_post(self, path):
+        app = self.app
+        q = self._q
+        if path == "/api/skin/upload":
+            raw = self._raw_body(2 * 1024 * 1024, "skin")
+            self._json(app.save_skin_upload(raw))
+            return
+        if path == "/api/screenshots/upload":
+            raw = self._raw_body(60 * 1024 * 1024, "screenshot")
+            self._json(app.save_screenshot_upload(q("instance"), q("filename"), raw))
+            return
+        if path == "/api/content/upload":
+            ptype = q("type", "mod") or "mod"
+            if ptype not in mods.PROJECT_TYPES:
+                raise ApiError("Geçersiz içerik türü.")
+            limit = UPLOAD_LIMITS.get(ptype, 500 * 1024 * 1024)
+            tmp, length, head = self._receive_to_temp(limit, "upload-" + ptype)
+            try:
+                if head[:4] != b"PK\x03\x04":
+                    if ptype in ("mod", "plugin"):
+                        raise ApiError("Bu dosya geçerli bir .jar (zip) dosyası değil.")
+                    raise ApiError("Bu dosya geçerli bir .zip dosyası değil.")
+                if ptype == "modpack":
+                    try:
+                        with zipfile.ZipFile(tmp) as zf:
+                            names = set(zf.namelist())
+                    except Exception:  # noqa: BLE001
+                        raise ApiError("Bu dosya geçerli bir .mrpack (zip) dosyası değil.")
+                    if "modrinth.index.json" not in names:
+                        raise ApiError("Bu dosya geçerli bir Modrinth mod paketi değil (modrinth.index.json yok).")
+                res = app.import_content_file(q("instance") or None, q("server") or None, ptype,
+                                              q("filename"), str(tmp))
+            except Exception:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+                raise
+            self._json(res)
+            return
+        raise ApiError("Bulunamadı", 404)
+
     def _handle_get(self, path):
         app = self.app
         q = self._q
@@ -1225,12 +2587,11 @@ class Handler(BaseHTTPRequestHandler):
             app.current_instance()
             with app._config_lock:
                 insts = [app._instance_view(i) for i in app.config.get("instances", [])]
-                servers = list(app.config.get("servers", []))
             self._json({
                 "version": VERSION,
                 "config": app._public_config(),
                 "instances": insts,
-                "servers": servers,
+                "servers": app.servers_view(),
                 "latest": latest,
                 "version_count": version_count,
                 "system": app.system_info(),
@@ -1239,6 +2600,10 @@ class Handler(BaseHTTPRequestHandler):
                 "themes": list(THEMES),
                 "start_views": list(START_VIEWS),
                 "storage": app.storage_info(),
+                "skin": app.skin_info(),
+                "content_types": list(mods.PROJECT_TYPES),
+                "type_labels": dict(mods.TYPE_LABELS),
+                "server_software": dict(SERVER_SOFTWARE_LABELS),
             })
             return
         if path == "/api/jobs":
@@ -1280,43 +2645,63 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"versions": vers})
             return
         if path == "/api/mods":
-            inst = app._require_inst(q("instance"))
-            idir = app.core.instance_dir(inst["id"])
-            items = mods.list_installed(idir)
-            self._json({
-                "mods": items,
-                "instance_id": inst["id"],
-                "version": inst["version"],
-                "loader": inst.get("loader") or "vanilla",
-                "loader_label": engine.LOADER_LABELS.get(inst.get("loader") or "vanilla"),
-                "supports_mods": (inst.get("loader") or "vanilla") in mods.MODRINTH_LOADER,
-                "mods_dir": str(idir / "mods"),
-            })
+            self._json(app.content_list(q("instance"), None, "mod"))
             return
-        if path == "/api/mods/search":
-            inst = app._require_inst(q("instance"))
-            loader = inst.get("loader") or "vanilla"
-            if loader not in mods.MODRINTH_LOADER:
-                raise ApiError("Bu örnek Vanilla; mod kurmak için Fabric veya Forge örneği oluştur.")
+        if path == "/api/content":
+            ptype = q("type", "mod") or "mod"
+            if ptype not in mods.PROJECT_TYPES:
+                raise ApiError("Geçersiz içerik türü.")
+            self._json(app.content_list(q("instance") or None, q("server") or None, ptype))
+            return
+        if path in ("/api/content/search", "/api/mods/search"):
             try:
-                res = mods.search_mods(
-                    inst["version"], loader, q("q"), int(q("limit", "24") or 24),
+                ptype = (q("type", "mod") or "mod") if path == "/api/content/search" else "mod"
+                if ptype not in mods.PROJECT_TYPES:
+                    raise ApiError("Geçersiz içerik türü.")
+                loader, mc = self._content_ctx(app, ptype, q("instance") or None, q("server") or None)
+                res = mods.search_content(
+                    ptype, mc, loader, q("q"), int(q("limit", "24") or 24),
                     int(q("offset", "0") or 0), q("index", "relevance"))
+            except ApiError:
+                raise
+            except mods.ModError as e:
+                raise ApiError(str(e))
             except Exception as e:  # noqa: BLE001
                 raise ApiError("Modrinth'e ulaşılamadı: %s" % e, 502)
             self._json(res)
             return
-        if path == "/api/mods/project":
-            inst = app._require_inst(q("instance"))
+        if path in ("/api/content/project", "/api/mods/project"):
+            ptype = (q("type", "mod") or "mod") if path == "/api/content/project" else "mod"
+            if ptype not in mods.PROJECT_TYPES:
+                raise ApiError("Geçersiz içerik türü.")
             pid = q("project_id")
             if not pid:
                 raise ApiError("Proje kimliği gerekli.")
-            loader = inst.get("loader") or "vanilla"
             try:
-                detail = mods.project_detail(pid, inst["version"], loader)
+                loader, mc = self._content_ctx(app, ptype, q("instance") or None, q("server") or None)
+                detail = mods.project_detail(pid, mc, loader, ptype=ptype)
+            except ApiError:
+                raise
+            except mods.ModError as e:
+                raise ApiError(str(e))
             except Exception as e:  # noqa: BLE001
-                raise ApiError("Mod bilgileri alınamadı: %s" % e, 502)
+                raise ApiError("İçerik bilgileri alınamadı: %s" % e, 502)
             self._json(detail)
+            return
+        if path == "/api/skin":
+            target = app.skin_file()
+            if not target.exists():
+                raise ApiError("Skin bulunamadı.", 404)
+            try:
+                self._send_bytes(200, target.read_bytes(), "image/png")
+            except OSError:
+                self._error("Okunamadı", 500)
+            return
+        if path == "/api/servers/status":
+            self._json({"servers": app.servers_view()})
+            return
+        if path == "/api/servers/log":
+            self._json(app.server_log(q("id"), q("lines", "200")))
             return
         if path == "/api/worlds":
             self._json(app.list_worlds(q("instance")))
@@ -1345,6 +2730,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _handle_post(self, path):
         app = self.app
+        if path in RAW_UPLOAD_ROUTES:
+            self._handle_raw_post(path)
+            return
         body = self._body()
         if path == "/api/config":
             patch = body.get("config") if isinstance(body.get("config"), dict) else body
@@ -1436,42 +2824,96 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/jobs/cancel":
             self._json(app.cancel_job(body.get("job_id")))
             return
-        if path == "/api/mods/toggle":
-            inst = app._require_inst(body.get("instance"))
-            enabled = mods.toggle_mod(app.core.instance_dir(inst["id"]), body.get("filename"))
-            self._json({"ok": True, "enabled": enabled})
+        if path in ("/api/content/toggle", "/api/mods/toggle"):
+            ptype = (str(body.get("type") or "mod") if path == "/api/content/toggle" else "mod")
+            if ptype not in mods.PROJECT_TYPES:
+                raise ApiError("Geçersiz içerik türü.")
+            try:
+                if ptype == "plugin":
+                    srv = app._require_server(body.get("server"))
+                    if srv.get("kind") != "local":
+                        raise ApiError("Geçersiz sunucu.")
+                    root = app.server_dir(srv["id"])
+                else:
+                    inst = app._require_inst(body.get("instance"))
+                    root = app.core.instance_dir(inst["id"])
+                enabled = mods.toggle_content(root, ptype, body.get("filename"))
+            except mods.ModError as e:
+                raise ApiError(str(e))
+            res = {"ok": True, "enabled": enabled, "type": ptype}
+            if ptype == "plugin" and app._server_running(body.get("server")):
+                res["restart_required"] = True
+            self._json(res)
             return
-        if path == "/api/mods/remove":
-            inst = app._require_inst(body.get("instance"))
-            mods.remove_mod(app.core.instance_dir(inst["id"]), body.get("filename"))
-            self._json({"ok": True})
+        if path in ("/api/content/remove", "/api/mods/remove"):
+            ptype = (str(body.get("type") or "mod") if path == "/api/content/remove" else "mod")
+            if ptype not in mods.PROJECT_TYPES:
+                raise ApiError("Geçersiz içerik türü.")
+            try:
+                if ptype == "plugin":
+                    srv = app._require_server(body.get("server"))
+                    if srv.get("kind") != "local":
+                        raise ApiError("Geçersiz sunucu.")
+                    root = app.server_dir(srv["id"])
+                else:
+                    inst = app._require_inst(body.get("instance"))
+                    root = app.core.instance_dir(inst["id"])
+                mods.remove_content(root, ptype, body.get("filename"))
+            except mods.ModError as e:
+                raise ApiError(str(e))
+            res = {"ok": True, "type": ptype}
+            if ptype == "plugin" and app._server_running(body.get("server")):
+                res["restart_required"] = True
+            self._json(res)
             return
-        if path == "/api/mods/install":
-            job = app.start_mod_install(body.get("instance"), body.get("project_id"),
-                                        body.get("version_id"))
-            self._json({"job_id": job.id})
+        if path in ("/api/content/install", "/api/mods/install"):
+            try:
+                if path == "/api/content/install":
+                    ptype = str(body.get("type") or "mod")
+                    if ptype == "plugin":
+                        job = app.start_plugin_install(body.get("server"), body.get("project_id"),
+                                                       body.get("version_id"))
+                    else:
+                        job = app.start_content_install(body.get("instance"), ptype,
+                                                        body.get("project_id"), body.get("version_id"))
+                else:
+                    job = app.start_mod_install(body.get("instance"), body.get("project_id"),
+                                                body.get("version_id"))
+            except mods.ModError as e:
+                raise ApiError(str(e))
+            self._json({"job_id": job.id, "kind": job.kind})
+            return
+        if path == "/api/skin/remove":
+            self._json(app.remove_skin())
+            return
+        if path == "/api/screenshots/remove":
+            self._json(app.remove_screenshot(body.get("instance"), body.get("name")))
             return
         if path == "/api/servers/add":
-            name = str(body.get("name") or "").strip()[:30]
-            address = str(body.get("address") or "").strip()[:120]
-            if not address or " " in address:
-                raise ApiError("Geçerli bir sunucu adresi gir (ör. play.sunucu.com).")
+            if str(body.get("kind") or "remote") == "local":
+                srv = app.add_local_server(body)
+            else:
+                srv = app.add_remote_server(body.get("name"), body.get("address"))
             with app._config_lock:
-                srv = {"id": secrets.token_hex(3), "name": name or address, "address": address}
-                app.config.setdefault("servers", []).append(srv)
-                app.save_config()
-            self._json({"server": srv})
+                srvs = [dict(x) for x in app.config.get("servers", []) if x.get("id") == srv.get("id")]
+            view = app._server_entry_view(srvs[0]) if srvs else srv
+            self._json({"server": view})
+            return
+        if path == "/api/servers/update":
+            self._json({"server": app.update_server(body)})
             return
         if path == "/api/servers/remove":
-            sid = body.get("id")
-            with app._config_lock:
-                srvs = app.config.get("servers", [])
-                before = len(srvs)
-                app.config["servers"] = [s for s in srvs if s.get("id") != sid]
-                app.save_config()
-            if len(app.config["servers"]) == before:
-                raise ApiError("Sunucu bulunamadı.", 404)
-            self._json({"ok": True})
+            self._json(app.remove_server(body.get("id"), bool(body.get("delete_files", False))))
+            return
+        if path == "/api/servers/start":
+            job = app.start_local_server(body.get("id"))
+            self._json({"job_id": job.id, "server_id": body.get("id"), "kind": "server"})
+            return
+        if path == "/api/servers/stop":
+            self._json(app.stop_local_server(body.get("id")))
+            return
+        if path == "/api/servers/command":
+            self._json(app.send_server_command(body.get("id"), body.get("command")))
             return
         if path == "/api/storage/clear":
             self._json(app.clear_storage(str(body.get("target") or "")))
@@ -1503,6 +2945,23 @@ class Handler(BaseHTTPRequestHandler):
                 p.mkdir(parents=True, exist_ok=True)
             elif target == "cache":
                 p = app.core.cache_dir
+                p.mkdir(parents=True, exist_ok=True)
+            elif target == "skins":
+                p = app.core.game_dir / "skins"
+                p.mkdir(parents=True, exist_ok=True)
+            elif target == "server":
+                srv = app._require_server(body.get("server"))
+                if srv.get("kind") != "local":
+                    raise ApiError("Geçersiz sunucu.")
+                p = app.server_dir(srv["id"])
+                p.mkdir(parents=True, exist_ok=True)
+            elif target == "content":
+                ptype = str(body.get("type") or "mod")
+                if ptype not in mods.CONTENT_SPEC:
+                    raise ApiError("Geçersiz içerik türü.")
+                root, _mc, _loader, _ctx = app.content_context(
+                    body.get("instance") or None, body.get("server") or None, ptype)
+                p = root / mods.CONTENT_SPEC[ptype]["dir"]
                 p.mkdir(parents=True, exist_ok=True)
             else:
                 raise ApiError("Geçersiz klasör.")

@@ -40,7 +40,7 @@ function renderNoInstanceHero() {
     '<div class="info-grid" style="margin-top:18px">' +
       infoCard('package', '1 · Örnek oluştur', 'Sürümünü ve istersen mod yükleyicini seç. Her örnek kendi modlarını, dünyalarını ve ayarlarını ayrı tutar.', '<button class="btn soft sm" data-action="new-instance">' + ic('plus', 14) + ' Yeni örnek</button>') +
       infoCard('play', '2 · İndir ve oyna', 'Oyna butonuna bastığında gerekli Java sürümü, kütüphaneler ve varlıklar otomatik indirilir. Tekrar kurulum gerekmez.', '<button class="btn ghost sm" data-action="goto-view" data-view="versions">' + ic('layers', 14) + ' Sürümlere göz at</button>') +
-      infoCard('puzzle', '3 · Modlarını kur', 'Modlar sayfasından Modrinth üzerindeki tüm modları sürümüne ve yükleyicine göre ara; bağımlılıklarla birlikte tek tıkla kur.', '<button class="btn ghost sm" data-action="new-modded-instance" data-loader="fabric">' + ic('sparkles', 14) + ' Fabric örneği oluştur</button>') +
+      infoCard('puzzle', '3 · İçeriğini kur', 'İçerik sayfasından mod, mod paketi, kaynak paketi, shader, veri paketi ve eklentileri Modrinth\'ten bul ya da kendi dosyanı yükle. Skin\'ini Hesap ayarlarından değiştirebilir, kendi sunucunu Sunucular sayfasından kurabilirsin.', '<button class="btn ghost sm" data-action="new-modded-instance" data-loader="fabric">' + ic('sparkles', 14) + ' Fabric örneği oluştur</button>') +
     '</div>'
   );
 }
@@ -122,7 +122,7 @@ function renderHomePanel(inst, m) {
   if (tab === 'mods') {
     tools = '<div class="panel-tools">' +
       '<div class="panel-search">' + ic('search', 14) + '<input class="input sm" data-input="panel-filter" value="' + esc(S.panelFilter) + '" placeholder="Mod ara..."></div>' +
-      '<button class="btn soft sm" data-action="open-mod-browser">' + ic('plus', 14) + ' Mod bul</button></div>';
+      '<button class="btn soft sm" data-action="open-mod-browser" data-type="mod">' + ic('plus', 14) + ' Mod bul</button></div>';
   } else if (tab === 'worlds') {
     tools = '<div class="panel-tools"><button class="btn ghost sm" data-action="open-folder" data-target="saves">' + ic('folder', 14) + ' Klasörü aç</button></div>';
   } else if (tab === 'screenshots') {
@@ -148,7 +148,7 @@ function renderHomePanel(inst, m) {
       if (!mods.length) {
         body = '<div class="empty"><div class="empty-ic">' + ic('puzzle', 28) + '</div><h3>Henüz mod yok</h3>' +
           '<p>Bu örneğe henüz mod kurulmamış. Modrinth üzerinden sürümüne uygun modları bulup tek tıkla kurabilirsin.</p>' +
-          '<button class="btn soft" data-action="open-mod-browser">' + ic('plus', 15) + ' Mod bul</button></div>';
+          '<button class="btn soft" data-action="open-mod-browser" data-type="mod">' + ic('plus', 15) + ' Mod bul</button></div>';
       } else if (!list.length) {
         body = '<div class="empty"><div class="empty-ic">' + ic('search', 26) + '</div><h3>Sonuç yok</h3><p>"' + esc(S.panelFilter) + '" ile eşleşen mod bulunamadı.</p></div>';
       } else {
@@ -167,16 +167,26 @@ function renderHomePanel(inst, m) {
       body = '<div class="empty"><div class="empty-ic">' + ic('server', 28) + '</div><h3>Kayıtlı sunucu yok</h3><p>Sunucular sayfasından sık girdiğin sunucuları ekleyebilirsin.</p>' +
         '<button class="btn soft" data-action="goto-view" data-view="servers">' + ic('plus', 15) + ' Sunucu ekle</button></div>';
     } else {
-      body = '<div class="mod-list">' + servers.map((s) =>
-        '<div class="mod-row"><div class="srv-ic" style="width:40px;height:40px;border-radius:12px">' + ic('server', 18) + '</div>' +
-        '<div class="mod-info"><div class="mod-name">' + esc(s.name) + '</div><div class="mod-meta mono">' + esc(s.address) + '</div></div>' +
-        '<div class="mod-actions"><button class="btn soft sm" data-action="join-server" data-address="' + esc(s.address) + '">' + ic('play', 13) + ' Katıl</button></div></div>').join('') + '</div>';
+      body = '<div class="mod-list">' + servers.map((s) => {
+        const isLocal = !!s.local;
+        return '<div class="mod-row"><div class="srv-ic" style="width:40px;height:40px;border-radius:12px">' + ic(isLocal ? 'server' : 'globe', 18) + '</div>' +
+          '<div class="mod-info"><div class="mod-name">' + esc(s.name) + (isLocal ? ' ' + serverStateBadge(s) : ' <span class="badge gray">Uzak</span>') + '</div>' +
+          '<div class="mod-meta' + (isLocal ? '' : ' mono') + '">' + (isLocal ? esc(s.software_label || 'Vanilla') + ' ' + esc(s.version || '') + ' · ' : '') + esc(s.address) + '</div></div>' +
+          '<div class="mod-actions"><button class="btn soft sm" data-action="join-server" data-address="' + esc(s.address) + '">' + ic('play', 13) + ' Katıl</button></div></div>';
+      }).join('') + '</div>';
     }
   } else if (tab === 'screenshots') {
-    if (!shots) body = '<div class="loading-block"><span class="spinner"></span> Ekran görüntüleri yükleniyor...</div>';
-    else if (!shots.length) body = '<div class="empty"><div class="empty-ic">' + ic('image', 28) + '</div><h3>Henüz ekran görüntüsü yok</h3><p>Oyun içinde F2 tuşuyla ekran görüntüsü aldığında burada görünür.</p></div>';
-    else body = '<div class="shot-grid">' + shots.map((s) =>
-      '<a class="shot" href="' + esc(s.url) + '" target="_blank" title="' + esc(s.name) + '"><img src="' + esc(s.url) + '" alt="' + esc(s.name) + '" loading="lazy"><span>' + esc(s.name) + '</span></a>').join('') + '</div>';
+    let gallery;
+    if (!shots) gallery = '<div class="loading-block"><span class="spinner"></span> Ekran görüntüleri yükleniyor...</div>';
+    else if (!shots.length) {
+      gallery = '<div class="empty" style="padding:20px 16px"><div class="empty-ic">' + ic('image', 28) + '</div><h3>Henüz ekran görüntüsü yok</h3>' +
+        '<p>Oyun içinde <b>F2</b> tuşuyla ekran görüntüsü aldığında burada görünür. İstersen yukarıdaki alana PNG/JPEG bir görüntü sürükleyebilir, seçebilir veya <b>Ctrl+V</b> ile yapıştırabilirsin.</p></div>';
+    } else {
+      gallery = '<div class="shot-grid">' + shots.map((s) =>
+        '<div class="shot-wrap"><a class="shot" href="' + esc(s.url) + '" target="_blank" rel="noopener" title="' + esc(s.name) + '"><img src="' + esc(s.url) + '" alt="' + esc(s.name) + '" loading="lazy"><span>' + esc(s.name) + '</span></a>' +
+        '<button class="shot-del" data-action="shot-remove" data-name="' + esc(s.name) + '" title="Ekran görüntüsünü kaldır">' + ic('trash', 14) + '</button></div>').join('') + '</div>';
+    }
+    body = shotDropHtml() + '<div id="shotGallery">' + gallery + '</div>';
   } else if (tab === 'log') {
     if (!S.logs || S.logs.instance_id !== inst.id) {
       body = '<div class="loading-block"><span class="spinner"></span> Günlük yükleniyor...</div>';
@@ -199,6 +209,31 @@ function noticeHtml(type, html, action = '') {
   return '<div class="notice ' + type + '"><span class="n-ic">' + ic(icn, 18) + '</span><span class="grow">' + html + '</span>' + action + '</div>';
 }
 
+/* -------------------------------------------------- ekran görüntüsü bırakma alanı */
+function shotDropHtml() {
+  const busy = !!S.shotUploading;
+  return '<div class="shot-drop' + (busy ? ' busy' : '') + '" id="shotDrop" data-action="shot-pick" role="button" tabindex="0" title="PNG/JPEG seç veya buraya bırak">' +
+    '<span class="sd-ic">' + (busy ? '<span class="spinner"></span>' : ic('image', 20)) + '</span>' +
+    '<span class="sd-info"><span class="sd-title">' + (busy ? 'Ekran görüntüsü yükleniyor...' : 'Ekran görüntüsü ekle') + '</span>' +
+    '<span class="sd-hint">PNG/JPEG dosyasını buraya sürükle, tıklayıp seç veya <kbd>Ctrl</kbd>+<kbd>V</kbd> ile panodan yapıştır.</span></span>' +
+    '<span class="btn soft sm">' + ic('plus', 14) + ' Dosya seç</span></div>' +
+    '<input type="file" id="shotFileInput" class="hidden" accept="image/png,image/jpeg" data-change="shot-file">';
+}
+
+/* ------------------------------------------------------------ sunucu durumu */
+function serverStateInfo(s) {
+  if (!s || !s.local) return { key: 'remote', label: 'Uzak', cls: 'gray' };
+  const st = s.state || (s.running ? 'running' : 'stopped');
+  if (st === 'running') return { key: 'running', label: 'Çalışıyor' + (s.uptime ? ' · ' + fmtUptime(s.uptime) : ''), cls: 'green' };
+  if (st === 'starting') return { key: 'starting', label: 'Başlatılıyor', cls: 'amber' };
+  if (st === 'stopping') return { key: 'stopping', label: 'Durduruluyor', cls: 'amber' };
+  return { key: 'stopped', label: 'Durduruldu', cls: 'gray' };
+}
+function serverStateBadge(s) {
+  const info = serverStateInfo(s);
+  return '<span class="badge srv-state ' + info.cls + '" data-srv-state="' + esc(s.id) + '" data-srv-key="' + info.key + '">' + esc(info.label) + '</span>';
+}
+
 function modRowHtml(x) {
   return '<div class="mod-row ' + (x.enabled ? '' : 'disabled') + '">' +
     '<label class="switch" title="' + (x.enabled ? 'Devre dışı bırak' : 'Etkinleştir') + '"><input type="checkbox" data-change="toggle-mod" data-file="' + esc(x.filename) + '" ' + (x.enabled ? 'checked' : '') + '><span class="slider"></span></label>' +
@@ -212,28 +247,102 @@ function modRowHtml(x) {
     '</div></div>';
 }
 
-/* ==================================================================== MODS */
+/* ================================================================== İÇERİK */
+const CONTENT_FOLDERS = { mod: 'mods', modpack: 'örnekler', resourcepack: 'resourcepacks', shader: 'shaderpacks', datapack: 'datapacks', plugin: 'plugins' };
+const CONTENT_ACCEPT = { mod: '.jar', plugin: '.jar', resourcepack: '.zip', shader: '.zip', datapack: '.zip', modpack: '.mrpack' };
+const CONTENT_EMPTY = {
+  mod: ['Henüz mod yok', 'Bu örneğe henüz mod kurulmamış. Modrinth üzerinden sürümüne uygun modları arayıp tek tıkla kurabilirsin; zorunlu bağımlılıklar otomatik kurulur.'],
+  resourcepack: ['Henüz kaynak paketi yok', 'Modrinth üzerinden kaynak paketi bulabilir veya .zip dosyanı yükleyebilirsin. Kurulan paketler resourcepacks/ klasörüne iner; oyun içinde Seçenekler → Kaynak Paketleri bölümünden etkinleştirilir.'],
+  shader: ['Henüz shader yok', 'Modrinth üzerinden shader bulabilir veya .zip dosyanı yükleyebilirsin. Shader paketleri shaderpacks/ klasörüne iner; oyunda Iris (Fabric/NeoForge) veya OptiFine ile etkinleştirilir.'],
+  datapack: ['Henüz veri paketi yok', 'Modrinth üzerinden veri paketi bulabilir veya .zip dosyanı yükleyebilirsin. Etkin veri paketleri oyuna başlarken mevcut dünyaların datapacks klasörüne otomatik kopyalanır.'],
+  plugin: ['Henüz eklenti yok', 'Bu sunucuya henüz eklenti kurulmamış. Modrinth üzerinden Paper sürümüne uygun eklentiler bulabilir veya .jar dosyanı yükleyebilirsin.'],
+};
+
+function contentTabsHtml() {
+  return '<div class="type-tabs" role="tablist">' + CONTENT_TAB_ORDER.map((t) => {
+    const meta = contentTypeMeta(t);
+    return '<button class="type-tab ' + (S.contentType === t ? 'active' : '') + '" data-action="content-type" data-type="' + t + '" role="tab" aria-selected="' + (S.contentType === t) + '">' +
+      ic(meta.icon, 15) + ' ' + esc(meta.tab) + '</button>';
+  }).join('') + '</div>';
+}
+
 function renderMods() {
+  const type = S.contentType;
+  const meta = contentTypeMeta(type);
   const inst = curInst();
-  if (!inst) {
-    return '<div class="page-head"><div><h1 class="page-title">Modlar</h1><p class="page-sub">Mod kurabilmek için önce bir örnek oluştur.</p></div></div>' +
-      '<div class="panel"><div class="empty"><div class="empty-ic">' + ic('puzzle', 28) + '</div><h3>Örnek bulunamadı</h3>' +
-      '<p>Fabric veya Forge örneği oluşturarak binlerce moda erişebilirsin.</p>' +
+  const isPlugin = type === 'plugin';
+  const srv = isPlugin ? effectivePluginServerInfo() : null;
+  const d = currentContentData();
+
+  let ctxHtml = '';
+  if (isPlugin) {
+    const list = pluginServers();
+    if (list.length) {
+      ctxHtml = '<div class="content-ctx"><span class="cc-label">' + ic('server', 15) + ' Eklenti kurulacak sunucu</span>' +
+        '<select class="input sm" data-change="plugin-server-select">' + list.map((s) =>
+          '<option value="' + esc(s.id) + '" ' + (s.id === effectivePluginServer() ? 'selected' : '') + '>' + esc(s.name) + ' · Paper ' + esc(s.version) + '</option>').join('') + '</select>' +
+        (srv ? serverStateBadge(srv) : '') +
+        '<span class="spacer"></span><span class="cc-hint">Sunucu çalışırken yüklenen veya değiştirilen eklentiler için yeniden başlatma gerekir.</span></div>';
+    } else {
+      const others = (S.boot.servers || []).filter((s) => s.local && !s.plugin_capable);
+      ctxHtml = '<div class="content-ctx"><span class="cc-label">' + ic('server', 15) + ' Eklenti sunucusu</span>' +
+        '<span class="cc-hint">' + (others.length
+          ? 'Yerel sunucuların arasında Paper yazılımlı sunucu yok. Eklentiler yalnızca Paper sunucularda çalışır; sunucu ayarlarından yazılımı Paper yapabilir veya yeni bir Paper sunucusu oluşturabilirsin.'
+          : 'Eklentiler yalnızca Paper yazılımlı yerel sunucularda çalışır. Önce bir Paper sunucusu oluştur.') + '</span>' +
+        '<span class="spacer"></span><button class="btn soft sm" data-action="srv-new" data-software="paper">' + ic('plus', 14) + ' Paper sunucusu oluştur</button></div>';
+    }
+  } else if (inst) {
+    let what = '';
+    if (type === 'modpack') what = 'Paket kendi yükleyicisiyle yeni bir örnek olarak kurulur; bu örnek yalnızca uyumlu sürüm için temel alınır.';
+    else if (type === 'mod' && !inst.supports_mods) what = 'Bu örnek Vanilla — mod kurulamaz.';
+    else if (type === 'datapack') what = 'Etkin veri paketleri oyuna başlarken dünyaların datapacks klasörüne kopyalanır.';
+    ctxHtml = '<div class="content-ctx"><span class="cc-label">' + ic('layers', 15) + ' Hedef</span>' +
+      '<span><b>' + esc(inst.name) + '</b> · Minecraft ' + esc(inst.version) + '</span>' +
+      '<span class="badge accent">' + esc(inst.loader_label) + '</span>' +
+      (type !== 'modpack' ? '<span class="badge gray mono">' + esc(CONTENT_FOLDERS[type]) + '/</span>' : '') +
+      (what ? '<span class="spacer"></span><span class="cc-hint">' + esc(what) + '</span>' : '') + '</div>';
+  }
+
+  const canTarget = isPlugin ? !!srv : (!!inst && (type !== 'mod' || inst.supports_mods));
+  const head = '<div class="page-head"><div><h1 class="page-title">İçerik</h1>' +
+    '<p class="page-sub">Mod, mod paketi, kaynak paketi, shader, veri paketi ve eklentileri tek yerden kur, etkinleştir veya kaldır.</p></div>' +
+    (canTarget || type === 'modpack' ? '<div class="head-actions">' +
+      (canTarget && type !== 'modpack' ? '<button class="btn ghost" data-action="open-content-folder" data-type="' + type + '">' + ic('folder', 15) + ' ' + esc(CONTENT_FOLDERS[type]) + ' klasörü</button>' : '') +
+      '<button class="btn ghost" id="contentUploadBtn" data-action="content-upload">' + ic('upload', 15) + ' Dosya yükle (' + CONTENT_ACCEPT[type] + ')</button>' +
+      (canTarget && type !== 'modpack' ? '<button class="btn soft" data-action="open-mod-browser" data-type="' + type + '">' + ic('search', 15) + ' ' + esc(meta.label) + ' bul</button>' : '') +
+      '</div>' : '') + '</div>';
+  const top = head + contentTabsHtml() + ctxHtml;
+
+  if (!inst && !isPlugin) {
+    return top + '<div class="panel"><div class="empty"><div class="empty-ic">' + ic(type === 'modpack' ? 'package' : meta.icon, 28) + '</div><h3>Örnek bulunamadı</h3>' +
+      '<p>' + (type === 'modpack'
+        ? 'Mod paketi kurmak için önce bir örnek oluştur; paket kendi yükleyicisiyle ayrı bir örnek olarak kurulur.'
+        : esc(meta.label) + ' kurmak için önce bir örnek oluştur.') + '</p>' +
       '<button class="btn primary" data-action="new-instance">' + ic('plus', 15) + ' Örnek oluştur</button></div></div>';
   }
-  const m = (S.modsData && S.modsData.instance_id === inst.id) ? S.modsData : null;
-  const head = '<div class="page-head"><div><h1 class="page-title">Modlar</h1>' +
-    '<p class="page-sub">' + esc(inst.name) + ' · Minecraft ' + esc(inst.version) + ' · ' + esc(inst.loader_label) +
-    (inst.supports_mods ? ' · <span style="color:var(--accent)">Modrinth bağlı</span>' : ' · modsuz') + '</p></div>' +
-    '<div class="head-actions">' +
-      (inst.supports_mods ? '<button class="btn ghost" data-action="open-folder" data-target="mods">' + ic('folder', 15) + ' Mod klasörü</button>' : '') +
-      (inst.supports_mods ? '<button class="btn soft" data-action="open-mod-browser">' + ic('plus', 15) + ' Mod bul</button>' : '') +
-    '</div></div>';
-  if (!inst.supports_mods) {
-    return head + '<div class="panel"><div class="empty">' +
+  if (isPlugin && !pluginServers().length) {
+    return top + '<div class="panel"><div class="empty"><div class="empty-ic">' + ic('server', 28) + '</div><h3>Paper sunucusu gerekli</h3>' +
+      '<p>Eklentiler yalnızca Paper yazılımlı yerel sunucularda çalışır. Birkaç tıkla yeni bir Paper sunucusu oluştur; ilk başlatmada Java ve Paper otomatik indirilir.</p>' +
+      '<div class="pill-group" style="justify-content:center;margin-top:8px">' +
+        '<button class="btn primary" data-action="srv-new" data-software="paper">' + ic('plus', 15) + ' Paper sunucusu oluştur</button>' +
+        '<button class="btn ghost" data-action="goto-view" data-view="servers">' + ic('server', 15) + ' Sunuculara git</button>' +
+      '</div></div></div>';
+  }
+  if (type === 'modpack') {
+    const cards = '<div class="info-grid mp-cards">' +
+      infoCard('search', 'Modrinth\'ten mod paketi bul', 'Hazır mod paketlerini (Fabulously Optimized, Better MC, Prominence...) Minecraft ' + esc(inst.version) + ' sürümüne göre ara. Paketi kurduğunda kendi yükleyicisiyle yeni bir örnek oluşturulur ve seçili örnek yapılır. Paket dosyaları internetten indirilir.',
+        '<button class="btn primary sm" data-action="open-mod-browser" data-type="modpack">' + ic('search', 14) + ' Mod paketi ara</button>') +
+      infoCard('upload', '.mrpack dosyası yükle', 'Modrinth\'ten indirdiğin <span class="mono">.mrpack</span> dosyasını seçerek kurabilirsin. Yükleme ve paket doğrulaması çevrimdışı çalışır; paketin içindeki dosyaların indirilmesi için internet gerekir.',
+        '<button class="btn soft sm" data-action="content-upload">' + ic('upload', 14) + ' .mrpack dosyası seç</button>') +
+      '</div>' +
+      noticeHtml('info', 'Mod paketleri kurulu bir içerik listesi tutmaz: her paket kendi Minecraft sürümü, yükleyicisi ve modlarıyla <b>yeni bir örnek</b> olarak kurulur. Kurulan paketin modlarını, kaynak paketlerini ve shader\'larını yeni örneğin İçerik sekmelerinden yönetebilirsin.');
+    return top + cards;
+  }
+  if (type === 'mod' && !inst.supports_mods) {
+    return top + '<div class="panel"><div class="empty">' +
       '<div class="empty-ic">' + ic('puzzle', 30) + '</div><h3>Bu örnek Vanilla — mod kurulamaz</h3>' +
       '<p>Mod kurmak için aynı Minecraft sürümüyle (<b>' + esc(inst.version) + '</b>) modlu bir örnek oluştur. ' +
-      'Yeni örnek kendi mod klasörünü ayrı tutar; mevcut dünyaların ve ayarların etkilenmez.</p>' +
+      'Yeni örnek kendi mod klasörünü ayrı tutar; mevcut dünyaların ve ayarların etkilenmez. Kaynak paketi, shader ve veri paketlerini yukarıdaki sekmelerden bu örneğe kurabilirsin.</p>' +
       '<div class="pill-group" style="justify-content:center;margin-top:8px">' +
         '<button class="btn primary" data-action="new-modded-instance" data-loader="fabric">' + ic('sparkles', 15) + ' Fabric örneği oluştur</button>' +
         '<button class="btn soft" data-action="new-modded-instance" data-loader="forge">' + ic('zap', 15) + ' Forge örneği oluştur</button>' +
@@ -241,47 +350,73 @@ function renderMods() {
         '<button class="btn ghost" data-action="new-modded-instance" data-loader="quilt">Quilt</button>' +
       '</div></div></div>';
   }
-  if (!m) {
-    return head + '<div class="panel"><div class="loading-block"><span class="spinner"></span> Modlar yükleniyor...</div></div>';
+  if (!d || (S.contentLoading && S.contentLoading === currentContentKey())) {
+    return top + '<div class="panel"><div class="loading-block"><span class="spinner"></span> ' + esc(meta.tab) + ' yükleniyor...</div></div>';
   }
-  const suggestions = renderSuggestions(inst, m);
+  if (d.error) {
+    return top + '<div class="panel"><div style="padding:16px">' + noticeHtml('danger', esc(meta.label) + ' listesi okunamadı: ' + esc(d.error),
+      '<button class="btn soft sm" data-action="reload-content">' + ic('refresh', 14) + ' Tekrar dene</button>') + '</div></div>';
+  }
+  const items = d.items || [];
+  const suggestions = (type === 'mod' && inst.supports_mods) ? renderSuggestions(inst, Object.assign({}, d, { mods: items })) : '';
+  let hint = '';
+  if (type === 'datapack') hint = '<span class="cc-hint">' + ic('info', 13) + ' Oyun başlarken dünyalara kopyalanır</span>';
+  else if (type === 'shader') hint = '<span class="cc-hint">' + ic('info', 13) + ' Iris veya OptiFine ile etkinleştirilir</span>';
+  else if (type === 'resourcepack') hint = '<span class="cc-hint">' + ic('info', 13) + ' Oyun içi Seçenekler\'den etkinleştirilir</span>';
   const installedSection =
-    '<div class="sec-title">' + ic('puzzle', 17) + ' Kurulu modlar <span class="badge gray">' + m.mods.length + '</span>' +
-      '<span class="spacer"></span>' +
-      '<div class="panel-search">' + ic('search', 14) + '<input class="input sm" data-input="installed-filter" value="' + esc(S.instFilter) + '" placeholder="Kurulu modlarda ara..."></div>' +
+    '<div class="sec-title">' + ic(meta.icon, 17) + ' Kurulu ' + esc(meta.plural) + ' <span class="badge gray" id="contentCount">' + items.length + '</span>' +
+      '<span class="spacer"></span>' + hint +
+      '<div class="panel-search">' + ic('search', 14) + '<input class="input sm" data-input="installed-filter" value="' + esc(S.instFilter) + '" placeholder="Kurulu ' + esc(meta.plural) + ' arasında ara..."></div>' +
     '</div>' +
-    '<div id="installedGrid">' + renderInstalledGrid(m) + '</div>';
-  return head + suggestions + installedSection;
+    '<div id="installedGrid">' + renderContentGrid(d) + '</div>';
+  return top + suggestions + installedSection;
 }
 
-function renderInstalledGrid(m) {
+function renderContentGrid(d) {
+  if (!d) return '';
+  const type = d.type || S.contentType;
+  const meta = contentTypeMeta(type);
+  const items = d.items || [];
   const flt = S.instFilter.trim().toLowerCase();
-  const list = m.mods.filter((x) => !flt || (x.name || '').toLowerCase().includes(flt) || (x.author || '').toLowerCase().includes(flt) || (x.filename || '').toLowerCase().includes(flt));
-  if (!m.mods.length) {
-    return '<div class="panel"><div class="empty"><div class="empty-ic">' + ic('puzzle', 28) + '</div><h3>Henüz mod yok</h3>' +
-      '<p>Bu örneğe henüz mod kurulmamış. Modrinth üzerinden sürümüne uygun modları arayıp tek tıkla kurabilirsin; zorunlu bağımlılıklar otomatik kurulur.</p>' +
-      '<button class="btn primary" data-action="open-mod-browser">' + ic('plus', 15) + ' Mod bul</button></div></div>';
+  const list = items.filter((x) => !flt || (x.name || '').toLowerCase().includes(flt) || (x.author || '').toLowerCase().includes(flt) || (x.filename || '').toLowerCase().includes(flt));
+  const emptyTxt = CONTENT_EMPTY[type] || CONTENT_EMPTY.mod;
+  if (!items.length) {
+    const extra = type === 'plugin' ? ' <span class="cc-hint">' + ic('info', 13) + ' Eklentiler yalnızca Paper sunucularda çalışır.</span>' : '';
+    return '<div class="panel"><div class="empty"><div class="empty-ic">' + ic(meta.icon, 28) + '</div><h3>' + esc(emptyTxt[0]) + '</h3>' +
+      '<p>' + esc(emptyTxt[1]) + '</p>' +
+      '<div class="pill-group" style="justify-content:center;margin-top:8px">' +
+        '<button class="btn primary" data-action="open-mod-browser" data-type="' + type + '">' + ic('search', 15) + ' ' + esc(meta.label) + ' bul</button>' +
+        '<button class="btn soft" data-action="content-upload">' + ic('upload', 15) + ' Dosya yükle (' + CONTENT_ACCEPT[type] + ')</button>' +
+      '</div>' + extra + '</div></div>';
   }
   if (!list.length) {
-    return '<div class="panel"><div class="empty"><div class="empty-ic">' + ic('search', 26) + '</div><h3>Sonuç yok</h3><p>"' + esc(S.instFilter) + '" ile eşleşen kurulu mod yok.</p></div></div>';
+    return '<div class="panel"><div class="empty"><div class="empty-ic">' + ic('search', 26) + '</div><h3>Sonuç yok</h3><p>"' + esc(S.instFilter) + '" ile eşleşen kurulu ' + esc(meta.label.toLowerCase()) + ' yok.</p></div></div>';
   }
-  const loaderLabel = (m && m.loader_label) || 'Mod';
+  const urlPath = d.url_path || meta.urlPath;
+  const loaderLabel = d.loader_label || (type === 'plugin' ? 'Paper' : (curInst() ? curInst().loader_label : ''));
+  const linkBase = 'https://modrinth.com/' + urlPath + '/';
   return '<div class="mod-grid">' + list.map((x) => {
     const slug = x.slug || '';
-    const link = slug ? '<a class="row-icon-btn" href="https://modrinth.com/mod/' + esc(slug) + '" target="_blank" rel="noopener" title="Modrinth sayfası">' + ic('external', 15) + '</a>' : '';
+    const link = slug ? '<a class="row-icon-btn" href="' + linkBase + esc(slug) + '" target="_blank" rel="noopener" title="Modrinth sayfası">' + ic('external', 15) + '</a>' : '';
+    let srcLabel;
+    if (x.source === 'local') srcLabel = 'Yerel dosya';
+    else if (x.source === 'modpack') srcLabel = 'Mod paketi';
+    else if (type === 'mod') srcLabel = loaderLabel;
+    else srcLabel = x.project_id ? 'Modrinth' : meta.label;
+    const title = x.name || x.filename;
     return '<div class="mod-card ' + (x.enabled ? '' : 'disabled') + '">' +
       '<div class="mc-head"><div class="mc-ic">' + iconHtml(x.name, x.icon_url) + '</div>' +
-        '<div class="mc-title-wrap"><div class="mc-title">' + esc(x.name) + '</div>' +
+        '<div class="mc-title-wrap"><div class="mc-title">' + esc(title) + '</div>' +
         '<div class="mc-author">' + esc(x.author || 'Bilinmeyen yazar') + (x.version_number ? ' · v' + esc(x.version_number) : '') + '</div></div>' +
-        '<label class="switch" title="' + (x.enabled ? 'Devre dışı bırak' : 'Etkinleştir') + '"><input type="checkbox" data-change="toggle-mod" data-file="' + esc(x.filename) + '" ' + (x.enabled ? 'checked' : '') + '><span class="slider"></span></label>' +
+        '<label class="switch" title="' + (x.enabled ? 'Devre dışı bırak' : 'Etkinleştir') + '"><input type="checkbox" data-change="content-toggle" data-file="' + esc(x.filename) + '" ' + (x.enabled ? 'checked' : '') + '><span class="slider"></span></label>' +
       '</div>' +
-      '<p class="mc-desc">' + esc(x.description || 'Bu mod için açıklama yok.') + '</p>' +
+      '<p class="mc-desc">' + esc(x.description || 'Bu içerik için açıklama yok.') + '</p>' +
       '<div class="mc-foot">' +
-        '<span class="badge accent">' + esc(loaderLabel) + '</span>' +
+        '<span class="badge accent">' + esc(srcLabel) + '</span>' +
         '<span class="cat">' + fmtBytes(x.size) + '</span>' +
         (!x.enabled ? '<span class="badge amber">Devre dışı</span>' : '') +
         '<div class="mc-actions">' + link +
-          '<button class="row-icon-btn" data-action="remove-mod" data-file="' + esc(x.filename) + '" title="Modu kaldır">' + ic('trash', 15) + '</button>' +
+          '<button class="row-icon-btn" data-action="content-remove" data-file="' + esc(x.filename) + '" title="Kaldır">' + ic('trash', 15) + '</button>' +
         '</div>' +
       '</div></div>';
   }).join('') + '</div>';
@@ -307,31 +442,145 @@ function renderSuggestions(inst, m) {
 }
 
 /* ================================================================= SERVERS */
+function serverActionsHtml(s) {
+  const st = s.local ? (s.state || 'stopped') : 'remote';
+  const escId = esc(s.id);
+  if (!s.local) {
+    return '<button class="btn soft sm" data-action="join-server" data-address="' + esc(s.address) + '">' + ic('play', 13) + ' Katıl</button>' +
+      '<button class="row-icon-btn" data-action="server-copy" data-address="' + esc(s.address) + '" title="Adresi kopyala">' + ic('copy', 15) + '</button>' +
+      '<button class="row-icon-btn" data-action="server-edit" data-id="' + escId + '" title="Sunucuyu düzenle">' + ic('edit', 15) + '</button>' +
+      '<button class="row-icon-btn" data-action="server-remove" data-id="' + escId + '" title="Sunucuyu sil">' + ic('trash', 15) + '</button>';
+  }
+  let primary;
+  if (st === 'starting') {
+    primary = '<button class="btn soft sm" disabled><span class="spinner"></span> Başlatılıyor</button>' +
+      '<button class="btn ghost sm" data-action="srv-stop" data-id="' + escId + '">İptal</button>';
+  } else if (st === 'stopping') {
+    primary = '<button class="btn soft sm" disabled><span class="spinner"></span> Durduruluyor</button>';
+  } else if (st === 'running') {
+    primary = '<button class="btn danger sm" data-action="srv-stop" data-id="' + escId + '">' + ic('stop', 13) + ' Durdur</button>' +
+      '<button class="btn primary sm" data-action="join-server" data-address="' + esc(s.address) + '">' + ic('play', 13) + ' Katıl</button>';
+  } else {
+    primary = '<button class="btn primary sm" data-action="srv-start" data-id="' + escId + '">' + ic('play', 13) + ' Başlat</button>';
+  }
+  return primary +
+    '<button class="btn soft sm" data-action="srv-console" data-id="' + escId + '" title="Konsol ve günlük">' + ic('terminal', 14) + ' Konsol</button>' +
+    (s.plugin_capable ? '<button class="btn ghost sm" data-action="srv-plugins" data-id="' + escId + '">' + ic('puzzle', 14) + ' Eklentiler</button>' : '') +
+    '<button class="btn ghost sm" data-action="srv-settings" data-id="' + escId + '">' + ic('settings', 14) + ' Ayarlar</button>' +
+    '<button class="row-icon-btn" data-action="server-copy" data-address="' + esc(s.address) + '" title="Adresi kopyala">' + ic('copy', 15) + '</button>' +
+    '<button class="row-icon-btn" data-action="open-srv-folder" data-id="' + escId + '" title="Sunucu klasörünü aç">' + ic('folder', 15) + '</button>' +
+    '<button class="row-icon-btn" data-action="srv-delete" data-id="' + escId + '" title="Sunucuyu sil">' + ic('trash', 15) + '</button>';
+}
+
+function serverSubHtml(s) {
+  const st = s.state || 'stopped';
+  const parts = [
+    '<span class="badge accent">' + esc(s.software_label || 'Vanilla') + '</span>',
+    '<span class="badge gray mono">MC ' + esc(s.version || '') + '</span>',
+    '<span class="mono">' + esc(s.address || '') + '</span>',
+    '<span>' + esc(s.ram || '2G') + ' RAM</span>',
+  ];
+  if (st === 'running') {
+    parts.push('<span>PID ' + esc(s.pid != null ? s.pid : '-') + '</span>');
+  } else if (st === 'stopped' && s.exit_code != null && s.exit_code !== 0) {
+    parts.push('<span style="color:var(--warn)">son çıkış kodu ' + esc(s.exit_code) + '</span>');
+  }
+  if (s.online_mode) parts.push('<span class="badge green" title="online-mode=true: yalnızca orijinal (premium) hesaplar girebilir">Online mod</span>');
+  else parts.push('<span class="badge amber" title="online-mode=false: orijinal olmayan (offline) istemciler de girebilir">Offline mod</span>');
+  return parts.join('<span class="dot"></span>');
+}
+
+function serverCardHtml(s) {
+  if (!s.local) {
+    return '<div class="server-card" data-server-card="' + esc(s.id) + '">' +
+      '<div class="srv-ic">' + ic('globe', 21) + '</div>' +
+      '<div class="srv-info"><div class="srv-name">' + esc(s.name) + ' <span class="badge gray">Uzak</span></div>' +
+      '<div class="srv-addr mono">' + esc(s.address) + '</div></div>' +
+      '<div class="srv-actions">' + serverActionsHtml(s) + '</div></div>';
+  }
+  const st = s.state || 'stopped';
+  return '<div class="server-card local st-' + esc(st) + '" data-server-card="' + esc(s.id) + '">' +
+    '<div class="srv-ic"><span class="srv-ic-ic">' + ic('server', 21) + '</span><span class="srv-dot ' + esc(st) + '"></span></div>' +
+    '<div class="srv-info"><div class="srv-name">' + esc(s.name) + ' ' + serverStateBadge(s) +
+      (s.motd ? ' <span class="muted srv-motd" title="MOTD">· ' + esc(s.motd) + '</span>' : '') + '</div>' +
+      '<div class="srv-addr" data-srv-sub="' + esc(s.id) + '">' + serverSubHtml(s) + '</div>' +
+      '<div class="srv-dir mono" title="' + esc(s.directory || '') + '">' + esc(s.directory || '') + '</div></div>' +
+    '<div class="srv-actions" data-srv-actions="' + esc(s.id) + '">' + serverActionsHtml(s) + '</div></div>';
+}
+
+/* Sunucu kartlarını sayfayı yeniden çizmeden (kaydırma/odak kaybı olmadan) günceller. */
+function applyServerStatusToDom() {
+  if (!S.boot) return;
+  const servers = S.boot.servers || [];
+  let changedCount = 0;
+  for (const el of $$('[data-server-card]')) {
+    const id = el.dataset.serverCard;
+    const s = servers.find((x) => x.id === id);
+    if (!s || !s.local) continue;
+    const st = s.state || 'stopped';
+    el.classList.remove('st-running', 'st-starting', 'st-stopping', 'st-stopped');
+    el.classList.add('st-' + st);
+    const badge = el.querySelector('[data-srv-state]');
+    if (badge) {
+      const info = serverStateInfo(s);
+      badge.className = 'badge srv-state ' + info.cls;
+      badge.dataset.srvKey = info.key;
+      if (badge.textContent !== info.label) badge.textContent = info.label;
+    }
+    const dot = el.querySelector('.srv-dot');
+    if (dot) dot.className = 'srv-dot ' + st;
+    const sub = el.querySelector('[data-srv-sub]');
+    if (sub && sub.dataset.sig !== st + '|' + (s.pid || '') + '|' + (s.online_mode ? '1' : '0') + '|' + (s.exit_code == null ? '' : s.exit_code)) {
+      sub.dataset.sig = st + '|' + (s.pid || '') + '|' + (s.online_mode ? '1' : '0') + '|' + (s.exit_code == null ? '' : s.exit_code);
+      sub.innerHTML = serverSubHtml(s);
+    }
+    const act = el.querySelector('[data-srv-actions]');
+    if (act) {
+      const sig = st + '|' + (s.software || '') + '|' + (s.address || '');
+      if (act.dataset.sig !== sig) {
+        act.dataset.sig = sig;
+        act.innerHTML = serverActionsHtml(s);
+        changedCount++;
+      }
+    }
+  }
+  void changedCount;
+}
+
 function renderServers() {
   const servers = S.boot.servers || [];
+  const locals = servers.filter((s) => s.local);
+  const remotes = servers.filter((s) => !s.local);
   const inst = curInst();
   const head = '<div class="page-head"><div><h1 class="page-title">Sunucular</h1>' +
-    '<p class="page-sub">Sık girdiğin sunucuları kaydet; tek tıkla doğrudan bağlan.</p></div></div>';
-  const form = '<div class="server-form">' +
-    '<div class="field"><label>Sunucu adı</label><input class="input" id="srvName" placeholder="Ruzgar SMP" maxlength="30" autocomplete="off"></div>' +
-    '<div class="field"><label>Sunucu adresi</label><input class="input" id="srvAddr" placeholder="play.ruzgarmc.com" maxlength="120" autocomplete="off" spellcheck="false"></div>' +
-    '<button class="btn primary" data-action="server-add">' + ic('plus', 15) + ' Sunucu ekle</button></div>';
-  if (!servers.length) {
-    return head + form + '<div class="panel"><div class="empty"><div class="empty-ic">' + ic('server', 28) + '</div><h3>Henüz sunucu eklenmedi</h3>' +
-      '<p>Yukarıdaki alanlara sunucu adını ve adresini yazıp ekle. Kaydettiğin sunuculara ana sayfadaki hızlı bağlantıdan da katılabilirsin.</p></div></div>';
-  }
-  const cards = servers.map((s) =>
-    '<div class="server-card"><div class="srv-ic">' + ic('server', 21) + '</div>' +
-    '<div class="srv-info"><div class="srv-name">' + esc(s.name) + '</div><div class="srv-addr">' + esc(s.address) + '</div></div>' +
-    '<div class="srv-actions">' +
-      '<button class="btn soft sm" data-action="join-server" data-address="' + esc(s.address) + '">' + ic('play', 13) + ' Katıl</button>' +
-      '<button class="row-icon-btn" data-action="server-copy" data-address="' + esc(s.address) + '" title="Adresi kopyala" style="color:var(--muted)">' + ic('copy', 15) + '</button>' +
-      '<button class="row-icon-btn" data-action="server-remove" data-id="' + esc(s.id) + '" title="Sunucuyu sil">' + ic('trash', 15) + '</button>' +
-    '</div></div>').join('');
-  return head + form + '<div class="server-grid">' + cards + '</div>' +
-    '<div style="margin-top:16px">' + noticeHtml('info',
-      'Katıl butonu seçili örneği (<b>' + esc(inst ? inst.name + ' · ' + inst.version : 'örnek yok') + '</b>) doğrudan sunucuya bağlanacak şekilde başlatır. ' +
-      'Modern sürümlerde Quick Play, eski sürümlerde --server parametresi kullanılır.') + '</div>';
+    '<p class="page-sub">Kendi Minecraft sunucunu bu bilgisayarda kurup yönet (Vanilla, Paper veya Fabric) ya da uzak sunucu adreslerini kaydet.</p></div>' +
+    '<div class="head-actions"><button class="btn primary" data-action="srv-new">' + ic('plus', 15) + ' Yerel sunucu oluştur</button></div></div>';
+
+  const localSection = '<div class="sec-title">' + ic('server', 17) + ' Yerel sunucular <span class="badge gray">' + locals.length + '</span>' +
+    '<span class="spacer"></span><span class="cc-hint">Sunucu bu bilgisayarda arka planda çalışır; sekme kapansa da oyun açıkken yanıt verir.</span></div>' +
+    (locals.length
+      ? '<div class="srv-list">' + locals.map((s) => serverCardHtml(s)).join('') + '</div>'
+      : '<div class="panel"><div class="empty" style="padding:26px 18px"><div class="empty-ic">' + ic('server', 26) + '</div>' +
+        '<h3 style="font-size:15px">Henüz yerel sunucu yok</h3>' +
+        '<p>Birkaç tıkla kendi sunucunu oluştur: Minecraft sürümünü, yazılımı (Vanilla / Paper / Fabric) ve portu seç. Gereken Java ve sunucu dosyaları ilk başlatmada otomatik indirilir. Paper seçersen eklenti de kurabilirsin.</p>' +
+        '<button class="btn primary" data-action="srv-new">' + ic('plus', 15) + ' Yerel sunucu oluştur</button></div></div>');
+
+  const remoteForm = '<div class="panel srv-remote-panel"><div class="panel-head" style="padding:14px 16px 0"><div class="panel-tabs"><span class="panel-tab active" style="cursor:default">' + ic('globe', 15) + ' Uzak sunucu ekle</span></div></div>' +
+    '<div style="padding:12px 16px 16px"><div class="server-form">' +
+      '<div class="field"><label>Sunucu adı</label><input class="input" id="srvName" placeholder="Ruzgar SMP" maxlength="30" autocomplete="off"></div>' +
+      '<div class="field"><label>Sunucu adresi</label><input class="input" id="srvAddr" placeholder="play.ruzgarmc.com" maxlength="120" autocomplete="off" spellcheck="false"></div>' +
+      '<button class="btn soft" data-action="server-add">' + ic('plus', 15) + ' Sunucu ekle</button></div>' +
+      '<div class="hint" style="margin-top:8px">Kaydettiğin uzak sunuculara Sunucular sayfasından veya ana sayfadaki hızlı bağlantı alanından katılabilirsin.</div></div></div>';
+
+  const remoteSection = remotes.length
+    ? '<div class="sec-title" style="margin-top:22px">' + ic('globe', 17) + ' Uzak sunucular <span class="badge gray">' + remotes.length + '</span></div>' +
+      '<div class="srv-list">' + remotes.map((s) => serverCardHtml(s)).join('') + '</div>'
+    : '';
+  const note = '<div style="margin-top:16px">' + noticeHtml('info',
+    'Katıl butonu seçili örneği (<b>' + esc(inst ? inst.name + ' · ' + inst.version : 'örnek yok') + '</b>) doğrudan sunucuya bağlanacak şekilde başlatır. ' +
+    'Modern sürümlerde Quick Play, eski sürümlerde --server parametresi kullanılır. Yerel sunucular varsayılan olarak <b>offline modda</b> (online-mode=false) oluşturulur; ' +
+    'orijinal hesap zorunluluğu için sunucu ayarlarından online modu açabilirsin. Yerel sunucu yönetimi masaüstü (Windows / macOS) sürümündedir; Android ve iOS beta sürümlerinde bu arayüz bulunmaz.') + '</div>';
+  return head + localSection + '<div style="margin-top:18px">' + remoteForm + '</div>' + remoteSection + note;
 }
 
 /* ================================================================ VERSIONS */
@@ -439,17 +688,23 @@ function storageLegendHtml(st) {
 }
 
 function jobKindLabel(j) {
-  return { download: 'İndirme', mod: 'Mod kurulumu', launch: 'Oyun' }[j.kind] || j.kind;
+  const map = {
+    download: 'İndirme', mod: 'Mod kurulumu', modpack: 'Mod paketi kurulumu', resourcepack: 'Kaynak paketi kurulumu',
+    shader: 'Shader kurulumu', datapack: 'Veri paketi kurulumu', plugin: 'Eklenti kurulumu', server: 'Sunucu', launch: 'Oyun',
+  };
+  return map[j.kind] || j.kind;
 }
+const JOB_KIND_ICONS = {
+  mod: 'puzzle', modpack: 'package', resourcepack: 'image', shader: 'sparkles', datapack: 'database',
+  plugin: 'server', server: 'server', launch: 'play', download: 'download',
+};
 function jobCardHtml(j, full = true) {
   const active = j.status === 'queued' || j.status === 'running';
   const inGame = j.kind === 'launch' && j.phase === 'game' && active;
   const pct = j.percent != null ? clamp(j.percent, 0, 100) : null;
   const showBar = active && !inGame;
   const indet = showBar && pct == null;
-  let icn = 'download';
-  if (j.kind === 'mod') icn = 'puzzle';
-  if (j.kind === 'launch') icn = 'play';
+  let icn = JOB_KIND_ICONS[j.kind] || 'download';
   if (j.status === 'done') icn = 'check';
   if (j.status === 'error' || j.status === 'cancelled') icn = 'x';
   const icClass = j.status === 'done' ? 'good' : (j.status === 'error' || j.status === 'cancelled') ? 'bad' : '';
@@ -498,7 +753,7 @@ function renderDownloads() {
   const activeHtml = active.length
     ? active.map((j) => jobCardHtml(j, true)).join('')
     : '<div class="panel"><div class="empty" style="padding:24px"><div class="empty-ic" style="width:48px;height:48px;border-radius:15px">' + ic('check', 22) + '</div>' +
-      '<h3 style="font-size:15px">Aktif indirme yok</h3><p>Sürümler sayfasından bir sürüm indirebilir veya Modlar sayfasından mod kurabilirsin.</p></div></div>';
+      '<h3 style="font-size:15px">Aktif indirme yok</h3><p>Sürümler sayfasından bir sürüm indirebilir, İçerik sayfasından mod/paket kurabilir veya Sunucular sayfasından sunucu başlatabilirsin.</p></div></div>';
 
   const finishedHtml = finished.length
     ? '<div class="job-list">' + finished.map((j) => jobCardHtml(j, false)).join('') + '</div>'
