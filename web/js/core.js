@@ -1,0 +1,627 @@
+'use strict';
+/* ==========================================================================
+   RuzgarMC Launcher 2.0 — Çekirdek (yardımcılar, durum, API, işler, tema)
+   ========================================================================== */
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+  puzzle: '<path d="M10 3h4v3a1.5 1.5 0 0 0 3 0V5h2a1 1 0 0 1 1 1v3h-2a1.5 1.5 0 0 0 0 3h2v6a1 1 0 0 1-1 1h-5v-2a1.5 1.5 0 0 0-3 0v2H6a1 1 0 0 1-1-1v-5h2a1.5 1.5 0 0 0 0-3H5V6a1 1 0 0 1 1-1h4V3z"/>',
+  server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 17 9 5 9-5" opacity=".55"/>',
+  download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/>',
+  settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  play: '<path d="M7 4.5v15l13-7.5-13-7.5z" fill="currentColor" stroke="none"/>',
+  more: '<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
+  edit: '<path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/>',
+  power: '<path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.5-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4L20 15"/><path d="M20 20v-5h-5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-9 9"/>',
+  terminal: '<path d="m5 7 5 5-5 5"/><path d="M12 17h7"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-2 0-.7-.3-1.2-.7-1.7-.3-.4-.3-1 .2-1.3.3-.2.7-.3 1.1-.3H17a4 4 0 0 0 4-4c0-4.4-4-8.7-9-8.7z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/><circle cx="17" cy="10.5" r="1"/>',
+  zap: '<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/>',
+  database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+  shield: '<path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6l-7-3z"/><path d="m9 12 2 2 4-4"/>',
+  sparkles: '<path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z"/><path d="m19 15 .7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7L19 15z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  alert: '<path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9v5M12 17h.01"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  check: '<path d="m5 12 4.5 4.5L19 7"/>',
+  external: '<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
+  package: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  arrowLeft: '<path d="M19 12H5m6-6-6 6 6 6"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+  gamepad: '<path d="M6 11h4M8 9v4"/><circle cx="15.5" cy="10.5" r="1"/><circle cx="17.5" cy="13" r="1"/><path d="M7 6h10a5 5 0 0 1 5 5v2a4 4 0 0 1-7 2.6L13 14h-2l-2 1.6A4 4 0 0 1 2 13v-2a5 5 0 0 1 5-5z"/>',
+  link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  heart: '<path d="M12 20s-7-4.4-9.2-8.4C1.2 8.5 3 5 6.4 5c2 0 3.5 1.1 4.6 2.6C12.1 6.1 13.6 5 15.6 5 19 5 20.8 8.5 21.2 11.6 19 15.6 12 20 12 20z"/>',
+};
+
+function ic(name, size = 18) {
+  const body = ICONS[name] || ICONS.info;
+  return '<svg class="ic" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+}
+
+function hydrateIcons() {
+  $$('[data-icon]').forEach((el) => {
+    const size = Number(el.dataset.iconSize || 0) || (el.closest('.side-btn') ? 20 : 18);
+    el.innerHTML = ic(el.dataset.icon, size);
+  });
+}
+
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n < 1) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0; let v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  const s = v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  return s + ' ' + u[i];
+}
+function fmtNum(n) {
+  n = Number(n) || 0;
+  try { return new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 }).format(n); }
+  catch (e) { return String(n); }
+}
+function fmtDate(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  try { return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  catch (e) { return d.toISOString().slice(0, 10); }
+}
+function fmtDateTime(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  try { return d.toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  catch (e) { return d.toISOString(); }
+}
+function relTime(ts) {
+  if (!ts) return 'hiç';
+  const sec = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
+  if (sec < 60) return 'az önce';
+  if (sec < 3600) return Math.floor(sec / 60) + ' dk önce';
+  if (sec < 86400) return Math.floor(sec / 3600) + ' sa önce';
+  if (sec < 86400 * 7) return Math.floor(sec / 86400) + ' gün önce';
+  return fmtDate(ts);
+}
+function initials(name) {
+  const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+  return parts.map((p) => p[0]).join('').slice(0, 2).toUpperCase() || '?';
+}
+function debounce(fn, ms) {
+  let t = null;
+  return function () {
+    const args = arguments;
+    clearTimeout(t);
+    t = setTimeout(() => fn.apply(null, args), ms);
+  };
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+/* ------------------------------------------------------------------- API */
+async function api(path, opts = {}) {
+  const init = { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'), headers: {} };
+  if (opts.body !== undefined) {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(opts.body);
+  }
+  let res;
+  try { res = await fetch(path, init); }
+  catch (e) { throw new Error('Sunucuya bağlanılamadı. Başlatıcı kapanmış olabilir.'); }
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok) throw new Error((data && data.error) || ('Sunucu hatası (' + res.status + ')'));
+  return data;
+}
+
+/* ---------------------------------------------------------------- durum */
+const S = {
+  boot: null,
+  view: 'home',
+  versions: null, versionsLoading: false, versionsError: null, latest: null,
+  modsData: null,
+  worlds: null, shots: null, logs: null,
+  panelTab: 'mods', panelFilter: '',
+  instFilter: '',
+  versionsFilter: 'all', versionsQuery: '', versionsLimit: 1000,
+  jobs: [], knownJobs: new Set(), jobPrev: {}, openLogs: new Set(),
+  dockHidden: false,
+  modBrowser: null, modDebounce: null,
+  createForm: null, editForm: null,
+  settingsSection: 'general',
+  updateInfo: null, updateLoading: false,
+  storage: null, storageLoading: false,
+  suggestions: null, suggestionsKey: '', suggestionsLoading: false,
+  confirmCb: null,
+  modalKind: null,
+  starsOn: true,
+};
+
+/* ---------------------------------------------------------------- toast */
+function toast(msg, type = 'info', ms = 3400) {
+  const root = document.getElementById('toastRoot');
+  if (!root) return;
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  const icon = type === 'success' ? 'check' : type === 'error' ? 'alert' : 'info';
+  el.innerHTML = '<span class="t-ic">' + ic(icon, 17) + '</span><span>' + esc(msg) + '</span>';
+  root.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 220);
+  }, ms);
+}
+function notify(msg, type = 'info', ms = 3400) {
+  if (S.boot && S.boot.config && S.boot.config.notifications === false && type !== 'error') return;
+  toast(msg, type, ms);
+}
+
+/* ------------------------------------------------------------- tema/stars */
+let starCanvas = null, starCtx = null, starList = [], starW = 0, starH = 0, starRaf = 0;
+
+function resizeStars() {
+  if (!starCanvas) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  starW = window.innerWidth; starH = window.innerHeight;
+  starCanvas.width = Math.floor(starW * dpr); starCanvas.height = Math.floor(starH * dpr);
+  starCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const count = Math.min(170, Math.max(70, Math.floor(starW * starH / 11000)));
+  if (starList.length !== count) {
+    starList = [];
+    for (let i = 0; i < count; i++) {
+      starList.push({
+        x: Math.random() * starW, y: Math.random() * starH,
+        r: Math.random() * 1.25 + 0.35, base: Math.random() * 0.45 + 0.18,
+        amp: Math.random() * 0.35 + 0.1, speed: Math.random() * 1.6 + 0.4,
+        phase: Math.random() * Math.PI * 2, pink: Math.random() < 0.18,
+      });
+    }
+  }
+}
+function initStars() {
+  starCanvas = document.getElementById('stars');
+  if (!starCanvas) return;
+  starCtx = starCanvas.getContext('2d');
+  resizeStars();
+  window.addEventListener('resize', resizeStars);
+  const loop = (t) => {
+    starRaf = requestAnimationFrame(loop);
+    starCtx.clearRect(0, 0, starW, starH);
+    if (!S.starsOn) return;
+    const time = t / 1000;
+    for (const s of starList) {
+      const a = clamp(s.base + Math.sin(time * s.speed + s.phase) * s.amp, 0, 1);
+      starCtx.fillStyle = s.pink ? 'rgba(240,171,252,' + a + ')' : 'rgba(226,232,255,' + a + ')';
+      starCtx.beginPath(); starCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); starCtx.fill();
+    }
+  };
+  starRaf = requestAnimationFrame(loop);
+}
+function applyTheme() {
+  if (!S.boot) return;
+  const cfg = S.boot.config || {};
+  document.body.dataset.theme = cfg.theme || 'cyan';
+  S.starsOn = cfg.particles !== false;
+  const bg = document.getElementById('bg');
+  if (bg) bg.classList.toggle('no-particles', !S.starsOn);
+}
+
+/* ------------------------------------------------------------ boot / nav */
+function curInst() {
+  if (!S.boot) return null;
+  const id = S.boot.config.selected_instance;
+  const list = S.boot.instances || [];
+  return list.find((i) => i.id === id) || list[0] || null;
+}
+function updateAccountChip() {
+  if (!S.boot) return;
+  const nick = S.boot.config.nick || 'Oyuncu';
+  const n = document.getElementById('acctName'); if (n) n.textContent = nick;
+  const a = document.getElementById('acctAvatar'); if (a) a.textContent = initials(nick);
+  const v = document.getElementById('sideVer'); if (v) v.textContent = 'v' + S.boot.version;
+}
+function resetInstanceData() {
+  S.modsData = null; S.worlds = null; S.shots = null; S.logs = null;
+  S.panelFilter = ''; S.instFilter = '';
+  S.suggestions = null; S.suggestionsKey = '';
+}
+function updateBoot(data) {
+  const prevId = S.boot && S.boot.config ? S.boot.config.selected_instance : null;
+  S.boot = data;
+  applyTheme();
+  updateAccountChip();
+  if (!S.storage && data.storage) S.storage = data.storage;
+  if (data.latest) S.latest = data.latest;
+  if (prevId !== data.config.selected_instance) resetInstanceData();
+}
+async function refreshBoot(rerender = true) {
+  try {
+    const data = await api('/api/bootstrap');
+    updateBoot(data);
+    if (rerender) renderView();
+    return data;
+  } catch (e) { return null; }
+}
+
+async function boot() {
+  hydrateIcons();
+  initStars();
+  bindEvents();
+  try {
+    const data = await api('/api/bootstrap');
+    updateBoot(data);
+    ensureVersions().catch(() => {});
+  } catch (e) {
+    document.getElementById('view').innerHTML =
+      '<div class="empty"><div class="empty-ic">' + ic('alert', 28) + '</div><h3>Başlatıcı sunucusuna ulaşılamadı</h3><p>' +
+      esc(e.message) + '</p></div>';
+    return;
+  }
+  const cfg = S.boot.config;
+  const start = ['home', 'mods', 'servers', 'versions', 'downloads'].includes(cfg.start_view) ? cfg.start_view : 'home';
+  setView(start, true);
+  pollJobs();
+  setInterval(pollJobs, 900);
+  const logTick = setInterval(() => {
+    if (S.view === 'home' && S.panelTab === 'log' && curInst()) loadLogs(true, true);
+  }, 2500);
+  void logTick;
+}
+
+/* -------------------------------------------------------- veri yükleyiciler */
+let versionsPromise = null;
+function ensureVersions(force = false) {
+  if (S.versions && !force) return Promise.resolve(S.versions);
+  if (versionsPromise && !force) return versionsPromise;
+  S.versionsLoading = true; S.versionsError = null;
+  versionsPromise = api('/api/versions').then((d) => {
+    S.versions = d.versions || [];
+    S.latest = d.latest || S.latest;
+    S.versionsLoading = false;
+    return S.versions;
+  }).catch((e) => {
+    S.versionsError = e.message;
+    S.versionsLoading = false;
+    throw e;
+  }).finally(() => { versionsPromise = null; });
+  return versionsPromise;
+}
+
+async function loadModsData(force = false) {
+  const inst = curInst();
+  if (!inst) { S.modsData = null; return; }
+  if (!force && S.modsData && S.modsData.instance_id === inst.id) return;
+  const id = inst.id;
+  try {
+    const d = await api('/api/mods?instance=' + encodeURIComponent(id));
+    const cur = curInst();
+    if (!cur || cur.id !== id) return;
+    S.modsData = d;
+    if (S.view === 'home' || S.view === 'mods') renderView();
+    if (S.view === 'mods') maybeLoadSuggestions();
+    if (S.modalKind === 'modbrowser' && typeof mbUpdateView === 'function') mbUpdateView();
+  } catch (e) {
+    if (S.modsData && S.modsData.instance_id === id) return;
+    S.modsData = { instance_id: id, mods: [], error: e.message, supports_mods: false };
+  }
+}
+
+async function loadWorlds(force = false) {
+  const inst = curInst(); if (!inst) return;
+  const id = inst.id;
+  if (!force && S.worlds && S.worlds.instance_id === id) return;
+  try {
+    const d = await api('/api/worlds?instance=' + encodeURIComponent(id));
+    const cur = curInst(); if (!cur || cur.id !== id) return;
+    S.worlds = { instance_id: id, list: d.worlds || [] };
+    if (S.view === 'home') renderView();
+  } catch (e) { /* sessiz */ }
+}
+async function loadShots(force = false) {
+  const inst = curInst(); if (!inst) return;
+  const id = inst.id;
+  if (!force && S.shots && S.shots.instance_id === id) return;
+  try {
+    const d = await api('/api/screenshots?instance=' + encodeURIComponent(id));
+    const cur = curInst(); if (!cur || cur.id !== id) return;
+    S.shots = { instance_id: id, list: d.screenshots || [] };
+    if (S.view === 'home') renderView();
+  } catch (e) { /* sessiz */ }
+}
+async function loadLogs(force = false, silent = false) {
+  const inst = curInst(); if (!inst) return;
+  const id = inst.id;
+  if (!force && S.logs && S.logs.instance_id === id) return;
+  try {
+    const d = await api('/api/logs?instance=' + encodeURIComponent(id) + '&lines=260');
+    const cur = curInst(); if (!cur || cur.id !== id) return;
+    S.logs = { instance_id: id, lines: d.lines || [], file: d.file };
+    if (silent) {
+      const pre = document.getElementById('homeLogPre');
+      if (pre && S.view === 'home' && S.panelTab === 'log') {
+        const text = S.logs.lines.join('\n');
+        if (pre.dataset.sig !== String(text.length + ':' + (S.logs.lines[S.logs.lines.length - 1] || ''))) {
+          pre.dataset.sig = String(text.length + ':' + (S.logs.lines[S.logs.lines.length - 1] || ''));
+          pre.textContent = text || 'Henüz günlük yok.';
+          pre.scrollTop = pre.scrollHeight;
+        }
+      }
+    } else if (S.view === 'home') renderView();
+  } catch (e) { /* sessiz */ }
+}
+async function loadStorage(silent = false) {
+  if (S.storageLoading) return;
+  S.storageLoading = true;
+  try {
+    const d = await api('/api/storage');
+    S.storage = d;
+    if (S.boot) S.boot.storage = d;
+  } catch (e) { /* sessiz */ }
+  S.storageLoading = false;
+  if (S.modalKind === 'settings' && S.settingsSection === 'storage') updateSettingsContent();
+  if (S.view === 'downloads' && !silent) renderView();
+}
+function maybeLoadSuggestions() {
+  const inst = curInst();
+  const cfg = S.boot && S.boot.config;
+  if (!inst || !inst.supports_mods || !cfg || !cfg.ai_suggestions) return;
+  const key = inst.id + ':' + inst.version + ':' + inst.loader;
+  if (S.suggestionsKey === key && S.suggestions) return;
+  if (S.suggestionsLoading && S.suggestionsKey === key) return;
+  S.suggestionsKey = key; S.suggestions = null; S.suggestionsLoading = true;
+  api('/api/mods/search?instance=' + encodeURIComponent(inst.id) + '&q=&limit=4&index=downloads')
+    .then((d) => {
+      const cur = curInst();
+      if (!cur || cur.id !== inst.id || S.suggestionsKey !== key) return;
+      S.suggestions = d.hits || [];
+      S.suggestionsLoading = false;
+      if (S.view === 'mods') renderView();
+    }).catch(() => {
+      if (S.suggestionsKey === key) { S.suggestions = []; S.suggestionsLoading = false; }
+    });
+}
+async function loadUpdateCheck(force = false) {
+  if (S.updateLoading) return;
+  if (S.updateInfo && !force) return;
+  S.updateLoading = true;
+  if (S.modalKind === 'settings' && S.settingsSection === 'updates') updateSettingsContent();
+  try { S.updateInfo = await api('/api/update-check'); }
+  catch (e) { S.updateInfo = { configured: false, message: e.message }; }
+  S.updateLoading = false;
+  if (S.modalKind === 'settings' && S.settingsSection === 'updates') updateSettingsContent();
+}
+
+/* --------------------------------------------------------- görünüm geçişi */
+function syncNav() {
+  $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === S.view));
+  $$('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === S.view));
+}
+function setView(view, initial = false) {
+  if (!['home', 'mods', 'servers', 'versions', 'downloads'].includes(view)) view = 'home';
+  S.view = view;
+  closeCtxMenu();
+  const v = document.getElementById('view');
+  if (v) v.scrollTop = 0;
+  renderView();
+  if (view === 'versions') {
+    ensureVersions().then(() => { if (S.view === 'versions') renderView(); })
+      .catch(() => { if (S.view === 'versions') renderView(); });
+  }
+  if (view === 'home') {
+    loadModsData();
+    loadWorlds(); loadShots();
+    if (S.panelTab === 'log') loadLogs(true);
+  }
+  if (view === 'mods') {
+    loadModsData();
+    maybeLoadSuggestions();
+  }
+  if (view === 'downloads') loadStorage(true);
+  if (!initial) {
+    const v2 = document.getElementById('view'); if (v2) v2.scrollTop = 0;
+  }
+}
+
+/* ------------------------------------------------------- başlatma / modlar */
+async function launchCurrent(server = null) {
+  const inst = curInst();
+  if (!inst) { openCreateInstance(); return; }
+  try {
+    const body = { instance_id: inst.id };
+    if (server) body.server = server;
+    const res = await api('/api/launch', { body });
+    S.dockHidden = false;
+    notify('Minecraft başlatılıyor: ' + inst.name, 'info', 2200);
+    setTimeout(pollJobs, 120);
+    return res;
+  } catch (e) {
+    toast(e.message, 'error');
+    return null;
+  }
+}
+async function verPlay(version) {
+  try {
+    const res = await api('/api/launch', { body: { version } });
+    S.dockHidden = false;
+    toast(version + ' başlatılıyor...', 'info', 2200);
+    await refreshBoot(false);
+    syncNav();
+    if (S.view === 'home' || S.view === 'mods') renderView();
+    setTimeout(pollJobs, 120);
+    return res;
+  } catch (e) { toast(e.message, 'error'); return null; }
+}
+async function startModInstall(projectId, versionId, btnEl) {
+  const inst = curInst();
+  if (!inst) { openCreateInstance(); return; }
+  if (btnEl) {
+    btnEl.disabled = true;
+    const old = btnEl.innerHTML;
+    btnEl.innerHTML = '<span class="spinner"></span> Kuruluyor';
+    btnEl.dataset.oldHtml = old;
+  }
+  try {
+    await api('/api/mods/install', { body: { instance: inst.id, project_id: projectId, version_id: versionId || null } });
+    notify('Mod kurulumu başladı...', 'info', 2000);
+    setTimeout(pollJobs, 150);
+  } catch (e) {
+    toast(e.message, 'error');
+    if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = btnEl.dataset.oldHtml || 'Kur'; }
+  }
+}
+
+/* --------------------------------------------------------------- işler */
+async function pollJobs() {
+  try {
+    const d = await api('/api/jobs');
+    processJobs(d.jobs || []);
+  } catch (e) { /* bağlantı yoksa sessiz kal */ }
+}
+
+let bootRefreshTimer = null;
+function processJobs(jobs) {
+  S.jobs = jobs;
+  let needBoot = false, needMods = false, needVersions = false;
+  for (const j of jobs) {
+    if (!S.knownJobs.has(j.id)) {
+      S.knownJobs.add(j.id);
+      S.jobPrev[j.id] = {
+        status: j.status, phase: j.phase,
+        started: !!(j.result && j.result.started),
+      };
+      continue;
+    }
+    const p = S.jobPrev[j.id] || { status: null, phase: null, started: false };
+    if (j.kind === 'launch' && j.result && j.result.started && !p.started) {
+      p.started = true;
+      notify((j.title || '').replace('Oyun başlatılıyor: ', '') + ' açıldı. İyi eğlenceler!', 'success');
+      needBoot = true;
+    }
+    if (j.status !== p.status && ['done', 'error', 'cancelled'].includes(j.status)) {
+      handleJobFinished(j);
+      if (j.kind === 'mod') {
+        needMods = true; needBoot = true;
+        if (S.modBrowser) S.modBrowser.installs = {};
+      }
+      if (j.kind === 'download') { needVersions = true; needBoot = true; }
+      if (j.kind === 'launch') needBoot = true;
+    }
+    p.status = j.status; p.phase = j.phase;
+    S.jobPrev[j.id] = p;
+  }
+  updateDock();
+  updateMiniJobs();
+  if (S.view === 'downloads') renderView();
+  if (needMods) loadModsData(true);
+  if (needVersions) {
+    S.versions = null;
+    if (S.view === 'versions') {
+      ensureVersions().then(() => { if (S.view === 'versions') renderView(); }).catch(() => renderView());
+    }
+  }
+  if (needBoot) {
+    clearTimeout(bootRefreshTimer);
+    bootRefreshTimer = setTimeout(async () => {
+      await refreshBoot(false);
+      if (S.modalKind === 'modbrowser' && S.modBrowser && typeof mbUpdateView === 'function') {
+        mbUpdateView();
+      }
+      if (S.view !== 'downloads') renderView();
+      if (S.view === 'home') { loadWorlds(); loadShots(); if (S.panelTab === 'log') loadLogs(true, true); }
+    }, 250);
+  }
+}
+
+function handleJobFinished(j) {
+  if (j.kind === 'mod') {
+    if (j.status === 'done') {
+      const names = (j.result && j.result.installed) || [];
+      const label = names.length ? (names.length > 3 ? names.slice(0, 3).join(', ') + ' +' + (names.length - 3) : names.join(', ')) : 'Mod';
+      notify(label + ' kuruldu.', 'success');
+    } else if (j.status === 'error') {
+      toast('Mod kurulamadı: ' + (j.error || j.message || 'bilinmeyen hata'), 'error', 5200);
+    } else if (j.status === 'cancelled') {
+      notify('Mod kurulumu iptal edildi.', 'info');
+    }
+  } else if (j.kind === 'download') {
+    if (j.status === 'done') notify(j.title + ' tamamlandı.', 'success');
+    else if (j.status === 'error') toast('İndirme hatası: ' + (j.error || j.message), 'error', 5200);
+    else if (j.status === 'cancelled') notify('İndirme iptal edildi.', 'info');
+  } else if (j.kind === 'launch') {
+    if (j.status === 'error') toast('Başlatma hatası: ' + (j.error || j.message || 'bilinmeyen hata'), 'error', 6000);
+    else if (j.status === 'cancelled') notify('Başlatma iptal edildi.', 'info');
+    else if (j.status === 'done' && j.result && j.result.started) {
+      const code = j.result.exit_code;
+      if (code === 0) notify('Oyun kapandı. Görüşürüz!', 'info');
+      else toast('Oyun kapandı (çıkış kodu ' + code + '). Ayrıntılar için günlüğe bak.', 'info', 4200);
+    }
+  }
+}
+
+function updateDock() {
+  const el = document.getElementById('launchDock');
+  if (!el) return;
+  const launches = S.jobs.filter((j) => j.kind === 'launch');
+  if (!launches.length) { el.classList.add('hidden'); return; }
+  launches.sort((a, b) => (b.created || 0) - (a.created || 0));
+  const j = launches[0];
+  const active = j.status === 'queued' || j.status === 'running';
+  if (!active && j.status !== 'error') { el.classList.add('hidden'); return; }
+  if (S.dockHidden) { el.classList.add('hidden'); return; }
+  const inst = (S.boot.instances || []).find((i) => i.id === j.instance_id);
+  const inGame = j.phase === 'game' && active;
+  const pct = j.percent != null ? clamp(j.percent, 0, 100) : null;
+  const showBar = active && !inGame;
+  const indet = showBar && pct == null;
+  let orb;
+  if (j.status === 'error') orb = '<div class="dock-orb err">' + ic('alert', 17) + '</div>';
+  else if (inGame) orb = '<div class="dock-orb ok">' + ic('check', 17) + '</div>';
+  else orb = '<div class="dock-orb"><span class="spinner"></span></div>';
+  const logs = (j.logs || []).slice(-45).join('\n');
+  const pctTxt = showBar && pct != null ? ' · %' + Math.round(pct) : '';
+  el.innerHTML =
+    '<div class="dock-head">' + orb +
+      '<div class="dock-info"><div class="dock-title">' + esc((inst ? inst.name + ' · ' : '') + j.title) + '</div>' +
+      '<div class="dock-msg">' + esc(j.message || '') + (j.error ? ': ' + esc(j.error) : '') + pctTxt + '</div></div>' +
+      '<div class="dock-actions">' +
+        (inGame ? '<button class="btn sm danger" data-action="dock-stop" data-instance="' + esc(j.instance_id) + '">' + ic('stop', 12) + ' Durdur</button>' : '') +
+        (active && !inGame ? '<button class="btn sm ghost" data-action="dock-cancel" data-id="' + esc(j.id) + '">İptal</button>' : '') +
+        (active ? '<button class="btn sm ghost" data-action="dock-hide">Gizle</button>' : '') +
+        (!active ? '<button class="btn sm ghost" data-action="dock-hide">Kapat</button>' : '') +
+      '</div>' +
+    '</div>' +
+    (showBar ? '<div class="progress ' + (indet ? 'indeterminate' : '') + '"><div class="bar" style="width:' + (pct == null ? 0 : pct) + '%"></div></div>' : '') +
+    '<pre class="dock-log" id="dockLog">' + esc(logs || 'Hazırlanıyor...') + '</pre>';
+  el.classList.remove('hidden');
+  const pre = document.getElementById('dockLog');
+  if (pre) pre.scrollTop = pre.scrollHeight;
+}
+
+function updateMiniJobs() {
+  const el = document.getElementById('miniJobs');
+  if (!el) return;
+  const active = S.jobs.filter((j) => (j.status === 'queued' || j.status === 'running') && j.kind !== 'launch');
+  if (!active.length || S.view === 'downloads') { el.classList.add('hidden'); return; }
+  const j = active[0];
+  const pct = j.percent != null ? '%' + Math.round(j.percent) : '';
+  el.innerHTML = '<span class="spinner"></span><span>' + esc(j.title) + '</span>' +
+    (pct ? '<span class="mj-pct">' + pct + '</span>' : '') +
+    (active.length > 1 ? '<span class="muted">+' + (active.length - 1) + '</span>' : '');
+  el.classList.remove('hidden');
+}

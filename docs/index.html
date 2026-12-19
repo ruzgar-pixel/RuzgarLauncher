@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>RuzgarMC Launcher — Minecraft için Modern Başlatıcı | Ücretsiz İndir</title>
+  <meta name="description" content="RuzgarMC Launcher: Windows için ücretsiz Minecraft başlatıcısı. 936 resmi sürüm, Fabric / Forge / NeoForge / Quilt, Modrinth'ten tek tıkla mod kurulumu ve otomatik Java indirme. Python gerekmez.">
+  <meta name="keywords" content="RuzgarMC, Minecraft launcher, Minecraft başlatıcı, Fabric, Forge, NeoForge, Quilt, Modrinth, mod kurulumu, Türkçe Minecraft launcher, ücretsiz Minecraft launcher">
+  <meta name="author" content="RuzgarMC">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#06040c">
+  <link rel="canonical" href="https://ruzgar-pixel.github.io/RuzgarLauncher/">
+
+  <!-- Open Graph / sosyal paylaşım -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RuzgarMC Launcher">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:title" content="RuzgarMC Launcher — Minecraft için Modern Başlatıcı">
+  <meta property="og:description" content="936 Minecraft sürümü, tüm mod yükleyicileri, Modrinth'ten tek tıkla mod kurulumu ve otomatik Java. Windows'a kur, Oyna'ya bas.">
+  <meta property="og:url" content="https://ruzgar-pixel.github.io/RuzgarLauncher/">
+  <meta property="og:image" content="https://ruzgar-pixel.github.io/RuzgarLauncher/assets/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="RuzgarMC Launcher 2.0 tanıtım görseli">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RuzgarMC Launcher — Minecraft için Modern Başlatıcı">
+  <meta name="twitter:description" content="936 Minecraft sürümü, tüm mod yükleyicileri, Modrinth'ten tek tıkla mod kurulumu ve otomatik Java.">
+  <meta name="twitter:image" content="https://ruzgar-pixel.github.io/RuzgarLauncher/assets/og-cover.jpg">
+
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/style.css">
+  <script>
+    document.documentElement.classList.add('js');
+    setTimeout(function () { if (!window.__rmcSite) document.documentElement.classList.remove('js'); }, 2500);
+  </script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://ruzgar-pixel.github.io/RuzgarLauncher/#website",
+        "url": "https://ruzgar-pixel.github.io/RuzgarLauncher/",
+        "name": "RuzgarMC Launcher",
+        "inLanguage": "tr-TR",
+        "description": "RuzgarMC Launcher resmi tanıtım ve indirme sayfası."
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://ruzgar-pixel.github.io/RuzgarLauncher/#app",
+        "name": "RuzgarMC Launcher",
+        "softwareVersion": "2.0.0",
+        "applicationCategory": "GameApplication",
+        "applicationSubCategory": "Minecraft Launcher",
+        "operatingSystem": "Windows 10, Windows 11",
+        "inLanguage": "tr-TR",
+        "url": "https://ruzgar-pixel.github.io/RuzgarLauncher/",
+        "downloadUrl": "https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Setup-2.0.0.exe",
+        "installUrl": "https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Setup-2.0.0.exe",
+        "license": "https://opensource.org/licenses/MIT",
+        "image": "https://ruzgar-pixel.github.io/RuzgarLauncher/assets/og-cover.jpg",
+        "screenshot": [
+          "https://ruzgar-pixel.github.io/RuzgarLauncher/assets/screenshots/home.webp",
+          "https://ruzgar-pixel.github.io/RuzgarLauncher/assets/screenshots/mods.webp",
+          "https://ruzgar-pixel.github.io/RuzgarLauncher/assets/screenshots/versions.webp",
+          "https://ruzgar-pixel.github.io/RuzgarLauncher/assets/screenshots/edit-version.webp",
+          "https://ruzgar-pixel.github.io/RuzgarLauncher/assets/screenshots/storage.webp"
+        ],
+        "featureList": [
+          "936 resmi Minecraft sürümü",
+          "Fabric, Forge, NeoForge, Quilt ve Vanilla yükleyicileri",
+          "Modrinth üzerinden tek tıkla mod kurulumu ve otomatik bağımlılıklar",
+          "Sürüm ve yükleyiciyi sonradan değiştirme",
+          "Otomatik Java indirme",
+          "Ayrı örnek (instance) klasörleri ve sunucu kaydetme"
+        ],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "TRY",
+          "availability": "https://schema.org/InStock"
+        },
+        "author": {
+          "@type": "Organization",
+          "name": "RuzgarMC",
+          "url": "https://github.com/ruzgar-pixel/RuzgarLauncher"
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+
+<!-- ============================================================ İKONLAR -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 6.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-github" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17.5 9 5 9-5"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-loader" viewBox="0 0 24 24"><path d="M12 2 4 6.5v11L12 22l8-4.5v-11Z"/><path d="M12 22V11"/><path d="m4 6.5 8 4.5 8-4.5"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></symbol>
+  <symbol id="i-package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01"/><path d="M6 17h.01"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></symbol>
+  <symbol id="i-license" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12 2H2v10l9.3 9.3a2 2 0 0 0 2.8 0l7.2-7.2a2 2 0 0 0 0-2.8Z"/><circle cx="7" cy="7" r="1.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9Z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3.4.9-4.5 2.3A5.7 5.7 0 0 0 7.5 3 5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></symbol>
+</svg>
+
+<a class="skip-link" href="#icerik">İçeriğe geç</a>
+<div class="stars" aria-hidden="true"></div>
+
+<!-- ============================================================ HEADER -->
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="#top" aria-label="RuzgarMC Launcher ana sayfa">
+      <img src="assets/logo.svg" alt="" width="38" height="38">
+      <span class="brand-text"><b>RuzgarMC</b><small>LAUNCHER 2.0</small></span>
+    </a>
+
+    <nav class="main-nav" id="mainNav" aria-label="Ana menü">
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#ekran-goruntuleri">Ekran Görüntüleri</a>
+      <a href="#nasil">Nasıl Çalışır?</a>
+      <a href="#indir">İndir</a>
+      <a href="#sss">SSS</a>
+      <a class="nav-gh" href="https://github.com/ruzgar-pixel/RuzgarLauncher" target="_blank" rel="noopener">
+        <svg class="ic fill" aria-hidden="true"><use href="#i-github"/></svg> GitHub
+      </a>
+      <a class="btn btn-primary btn-sm nav-cta" href="#indir">
+        <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> İndir
+      </a>
+    </nav>
+
+    <a class="btn btn-primary btn-sm header-cta" href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Setup-2.0.0.exe">
+      <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> İndir
+    </a>
+    <button class="nav-toggle" id="navToggle" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="mainNav">
+      <svg class="ic ic-menu" aria-hidden="true"><use href="#i-menu"/></svg>
+      <svg class="ic ic-close" aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="icerik">
+
+  <!-- ============================================================ HERO -->
+  <section class="hero">
+    <div class="glow glow-a" aria-hidden="true"></div>
+    <div class="glow glow-b" aria-hidden="true"></div>
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse"></span> Windows 10 &amp; 11 · Ücretsiz · Açık kaynak</p>
+        <h1>Minecraft'ı <span class="grad">modern bir başlatıcıyla</span> oyna.</h1>
+        <p class="hero-lead">
+          RuzgarMC; tüm Minecraft sürümlerini, Fabric / Forge / NeoForge / Quilt yükleyicilerini ve
+          Modrinth'ten tek tıkla mod kurulumunu tek yerde toplar. Kur, <b>Oyna</b>'ya bas; gerisini launcher halleder.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Setup-2.0.0.exe">
+            <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>
+            <span>Windows için İndir<small>RuzgarMC-Setup-2.0.0.exe · 12,5 MB</small></span>
+          </a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Portable-2.0.0.zip">
+            <svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg>
+            <span>Taşınabilir Sürüm<small>RuzgarMC-Portable-2.0.0.zip · 10,5 MB</small></span>
+          </a>
+        </div>
+
+        <div class="hero-links">
+          <a href="https://github.com/ruzgar-pixel/RuzgarLauncher" target="_blank" rel="noopener">
+            <svg class="ic fill" aria-hidden="true"><use href="#i-github"/></svg> GitHub deposu
+          </a>
+          <a href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases" target="_blank" rel="noopener">
+            <svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg> Tüm sürümler (Releases)
+          </a>
+          <a href="#nasil">
+            <svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> Nasıl kurulur?
+          </a>
+        </div>
+
+        <ul class="trust-row">
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Python gerekmez</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Java otomatik indirilir</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Ücretsiz &amp; açık kaynak</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual">
+        <div class="shot-frame">
+          <img src="assets/screenshots/home.webp" width="1440" height="900" fetchpriority="high"
+               alt="RuzgarMC Launcher ana sayfası: Fabric 1.21.1 örneği, Oyna düğmesi, yüklü modlar (Iris Shaders ve Sodium) ve mod bulma kısayolu">
+        </div>
+        <div class="float-chip chip-1">
+          <span class="chip-ic"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg></span>
+          <span><b>936 sürüm</b><small>Kararlı, Snapshot, Beta &amp; Alpha</small></span>
+        </div>
+        <div class="float-chip chip-2">
+          <span class="chip-ic accent"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg></span>
+          <span><b>Otomatik Java</b><small>Java 8 · 17 · 21 · 25</small></span>
+        </div>
+        <div class="float-chip chip-3">
+          <span class="chip-ic pink"><svg class="ic" aria-hidden="true"><use href="#i-puzzle"/></svg></span>
+          <span><b>Modrinth bağlı</b><small>Tek tıkla mod + bağımlılıklar</small></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="container">
+      <dl class="stats reveal">
+        <div class="stat">
+          <dt class="stat-num">936</dt>
+          <dd>resmi Minecraft sürümü</dd>
+        </div>
+        <div class="stat">
+          <dt class="stat-num">5</dt>
+          <dd>mod yükleyici: Fabric, Forge, NeoForge, Quilt, Vanilla</dd>
+        </div>
+        <div class="stat">
+          <dt class="stat-num">1 tık</dt>
+          <dd>Modrinth'ten mod ve bağımlılık kurulumu</dd>
+        </div>
+        <div class="stat">
+          <dt class="stat-num">0</dt>
+          <dd>Python / Java kurulum derdi (Windows'ta)</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ============================================================ ÖZELLİKLER -->
+  <section class="section" id="ozellikler" aria-labelledby="ozellikler-h">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="kicker">Özellikler</p>
+        <h2 id="ozellikler-h">Her şey tek başlatıcıda</h2>
+        <p class="section-lead">Sürüm seçmekten mod kurmaya, Java indirmekten sunucuya katılmaya kadar tüm adımlar tek yerde ve Türkçe.</p>
+      </header>
+
+      <div class="feature-grid">
+        <article class="feature-card reveal">
+          <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg></span>
+          <h3>Tüm Minecraft sürümleri</h3>
+          <p>Mojang manifestindeki 936 resmi sürüm: 1.21.11, 1.20.1, 1.12.2, 1.7.10… Kararlı, Snapshot ve eski Beta/Alpha gruplarıyla açılır listeden seç.</p>
+        </article>
+
+        <article class="feature-card reveal">
+          <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg></span>
+          <h3>Sürümü sonradan değiştir</h3>
+          <p>Örnek Ayarları'ndan Minecraft sürümünü, yükleyiciyi ve yükleyici sürümünü değiştir. Modların silinmeden devre dışı kalır, dünyaların korunur.</p>
+        </article>
+
+        <article class="feature-card reveal">
+          <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-loader"/></svg></span>
+          <h3>Tüm mod yükleyicileri</h3>
+          <p>Fabric, Forge, NeoForge, Quilt ve Vanilla. Seçtiğin sürüme uygun yükleyici sürümleri otomatik listelenir; Forge ve NeoForge resmi yükleyiciyle kurulur.</p>
+        </article>
+
+        <article class="feature-card reveal">
+          <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-package"/></svg></span>
+          <h3>Modrinth'ten mod kurulumu</h3>
+          <p>Örneğinin Minecraft sürümü ve yükleyicisiyle uyumlu modları arar. Tek tıkla kurar, zorunlu bağımlılıkları senin için otomatik indirir.</p>
+        </article>
+
+        <article class="feature-card reveal">
+          <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></span>
+          <h3>Modları kolayca yönet</h3>
+          <p>Modları aç / kapat, sil veya Modrinth sayfasını aç. Devre dışı bıraktıkların silinmez, <code>mods-disabled/</code> klasörüne taşınır; istediğinde geri açarsın.</p>
+        </article>
+
+        <article class="feature-card reveal">
+          <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg></span>
+          <h3>Otomatik Java indirme</h3>
+          <p>Her sürümün istediği Java bileşeni (8, 17, 21, 25…) bilgisayarında yoksa Mojang'ın resmi çalışma zamanı indirilir. İstersen kendi Java yolunu da gösterebilirsin.</p>
+        </article>
+
+        <article class="feature-card reveal">
+          <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg></span>
+          <h3>Ayrı örnekler (instances)</h3>
+          <p>Her örneğin kendi modları, dünyaları, ayarları ve ekran görüntüleri ayrı klasörde tutulur. Aynı sürümün modlu ve modsuz hali bir arada durabilir.</p>
+        </article>
+
+        <article class="feature-card reveal">
+          <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-server"/></svg></span>
+          <h3>Sunuculara tek tıkla katıl</h3>
+          <p>Sık girdiğin sunucuları kaydet; ana sayfadan veya Sunucular sayfasından tek tıkla katıl. Modern sürümlerde Quick Play, eski sürümlerde <code>--server</code> kullanılır.</p>
+        </article>
+
+        <article class="feature-card reveal">
+          <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg></span>
+          <h3>Şık arayüz, güçlü ayarlar</h3>
+          <p>Koyu mor ve neon cam tasarım, 5 vurgu rengi, canlı indirme paneli. Depolama sayfasından önbelleği yönet, GitHub Releases üzerinden güncellemeleri kontrol et.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ EKRAN GÖRÜNTÜLERİ -->
+  <section class="section section-alt" id="ekran-goruntuleri" aria-labelledby="ekran-h">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="kicker">Ekran Görüntüleri</p>
+        <h2 id="ekran-h">Yakından bak</h2>
+        <p class="section-lead">RuzgarMC 2.0'ın gerçek arayüzü. Büyütmek için görsellere tıkla.</p>
+      </header>
+
+      <figure class="gallery-main reveal">
+        <button class="shot" type="button" data-lightbox
+                data-full="assets/screenshots/home.webp"
+                data-caption="Ana Sayfa — Örneğini seç, Oyna'ya bas; yüklü modlar ve sunucuya hızlı katılım hemen elinin altında.">
+          <img src="assets/screenshots/home.webp" width="1440" height="900" loading="lazy"
+               alt="RuzgarMC ana sayfa ekranı: Fabric 1.21.1 örneği, Oyna düğmesi ve yüklü modlar">
+          <span class="zoom-badge"><svg class="ic" aria-hidden="true"><use href="#i-zoom"/></svg> Büyüt</span>
+        </button>
+        <figcaption><b>Ana Sayfa</b> — Tek tıkla oyunu başlat, yüklü modları yönet, sunucuya hemen katıl.</figcaption>
+      </figure>
+
+      <div class="gallery-grid">
+        <figure class="reveal">
+          <button class="shot" type="button" data-lightbox
+                  data-full="assets/screenshots/mods.webp"
+                  data-caption="Modlar — Örneğinin sürümüne uygun akıllı öneriler ve Modrinth üzerinden tek tıkla kurulum.">
+            <img src="assets/screenshots/mods.webp" width="1440" height="900" loading="lazy"
+                 alt="Modlar sayfası: akıllı öneriler (Fabric API, Entity Culling) ve kurulu modlar (Iris Shaders, Sodium)">
+            <span class="zoom-badge"><svg class="ic" aria-hidden="true"><use href="#i-zoom"/></svg> Büyüt</span>
+          </button>
+          <figcaption><b>Modlar</b> — Akıllı öneriler, kurulu modlar ve Modrinth araması.</figcaption>
+        </figure>
+
+        <figure class="reveal">
+          <button class="shot" type="button" data-lightbox
+                  data-full="assets/screenshots/versions.webp"
+                  data-caption="Sürümler — 936 resmi Minecraft sürümü tek listede; İndir ya da Oyna'ya bas.">
+            <img src="assets/screenshots/versions.webp" width="1440" height="900" loading="lazy"
+                 alt="Sürümler sayfası: Tümü 936, Kararlı 105, Snapshot 770, Eski 61 filtreleri ve sürüm listesi">
+            <span class="zoom-badge"><svg class="ic" aria-hidden="true"><use href="#i-zoom"/></svg> Büyüt</span>
+          </button>
+          <figcaption><b>Sürümler</b> — 936 sürüm; kararlı, snapshot ve eski sürümler tek listede.</figcaption>
+        </figure>
+
+        <figure class="reveal">
+          <button class="shot" type="button" data-lightbox
+                  data-full="assets/screenshots/edit-version.webp"
+                  data-caption="Örnek Ayarları — Minecraft sürümünü, mod yükleyicisini ve yükleyici sürümünü sonradan değiştir. Eski modlar silinmeden devre dışı bırakılır.">
+            <img src="assets/screenshots/edit-version.webp" width="1440" height="900" loading="lazy"
+                 alt="Örnek Ayarları penceresi: Minecraft sürümü açılır listesi (936 sürüm), yükleyici seçimi ve yükleyici sürümü">
+            <span class="zoom-badge"><svg class="ic" aria-hidden="true"><use href="#i-zoom"/></svg> Büyüt</span>
+          </button>
+          <figcaption><b>Örnek Ayarları</b> — Sürümü ve yükleyiciyi sonradan değiştir; tüm sürümler listede.</figcaption>
+        </figure>
+
+        <figure class="reveal">
+          <button class="shot" type="button" data-lightbox
+                  data-full="assets/screenshots/storage.webp"
+                  data-caption="Ayarlar → Depolama — Önbellek, yerel kütüphaneler ve günlükleri tek tıkla temizle; önbellek sınırını belirle.">
+            <img src="assets/screenshots/storage.webp" width="1440" height="900" loading="lazy"
+                 alt="Ayarlar penceresinin Depolama bölümü: önbellek boyutu, önbellek sınırı ve temizleme düğmeleri">
+            <span class="zoom-badge"><svg class="ic" aria-hidden="true"><use href="#i-zoom"/></svg> Büyüt</span>
+          </button>
+          <figcaption><b>Ayarlar → Depolama</b> — Önbellek sınırı, tek tıkla temizlik ve disk kullanımı.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ İNDİR -->
+  <section class="section" id="indir" aria-labelledby="indir-h">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="kicker">İndir</p>
+        <h2 id="indir-h">İndir ve oynamaya başla</h2>
+        <p class="section-lead">Windows 10 / 11 (64-bit) için hazır kurulum ve taşınabilir sürüm. İkisi de Python veya Java kurulumu istemez.</p>
+      </header>
+
+      <div class="dl-grid">
+        <article class="dl-card featured reveal">
+          <span class="dl-badge"><svg class="ic fill" aria-hidden="true"><use href="#i-star"/></svg> Önerilen</span>
+          <div class="dl-head">
+            <span class="dl-ic"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></span>
+            <div>
+              <h3>Kurulum paketi</h3>
+              <p class="dl-file">RuzgarMC-Setup-2.0.0.exe · 12,5 MB</p>
+            </div>
+          </div>
+          <p class="dl-desc">Çift tıkla, kur ve oynamaya başla. Masaüstü ve Başlat menüsü kısayolları otomatik oluşturulur; kurulum sonunda RuzgarMC açılır.</p>
+          <ul class="check-list">
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Python, Java ya da başka bir araç kurmana gerek yok</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Yönetici yetkisi istemez; kullanıcı klasörüne kurulur</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Masaüstü ve Başlat menüsü kısayolu</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Kaldırınca oyun dosyaların, dünyaların ve modların silinmez</li>
+          </ul>
+          <a class="btn btn-primary btn-lg btn-block" href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Setup-2.0.0.exe">
+            <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Kurulum paketini indir
+          </a>
+          <p class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg> İndirme, GitHub Releases üzerinden doğrudan dosyayı alır.</p>
+        </article>
+
+        <article class="dl-card reveal">
+          <div class="dl-head">
+            <span class="dl-ic purple"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span>
+            <div>
+              <h3>Taşınabilir sürüm</h3>
+              <p class="dl-file">RuzgarMC-Portable-2.0.0.zip · 10,5 MB</p>
+            </div>
+          </div>
+          <p class="dl-desc">Kurulum istemeyenler için: ZIP dosyasını bir klasöre çıkar, içindeki <code>RuzgarMC.exe</code> dosyasına çift tıkla. Hepsi bu.</p>
+          <ul class="check-list">
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Kurulum gerektirmez, istediğin klasörden çalışır</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> İçinde <code>RuzgarMC.exe</code>, README ve lisans dosyası var</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Aynı özellikler: tüm sürümler, modlar, otomatik Java</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> USB bellekten veya ağ sürücüsünden bile çalıştırılabilir</li>
+          </ul>
+          <a class="btn btn-ghost btn-lg btn-block" href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Portable-2.0.0.zip">
+            <svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg> Taşınabilir ZIP'i indir
+          </a>
+          <p class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> Oyun dosyaların varsayılan olarak <code>%APPDATA%\.ruzgarmc</code> içinde tutulur.</p>
+        </article>
+      </div>
+
+      <div class="req-bar reveal">
+        <div class="req"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><span><b>İşletim sistemi:</b> Windows 10 / 11 (64-bit)</span></div>
+        <div class="req"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span><b>İnternet:</b> ilk açılışta Java ve oyun dosyaları indirilir</span></div>
+        <div class="req"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg><span><b>Tarayıcı:</b> Edge veya Chrome önerilir (yoksa varsayılan tarayıcı)</span></div>
+      </div>
+
+      <div class="dl-extras reveal">
+        <a class="extra-link" href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases" target="_blank" rel="noopener">
+          <svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>
+          <span><b>Tüm sürümler ve sürüm notları</b><small>GitHub Releases sayfası</small></span>
+          <svg class="ic arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </a>
+        <a class="extra-link" href="https://github.com/ruzgar-pixel/RuzgarLauncher/archive/refs/heads/main.zip" target="_blank" rel="noopener">
+          <svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>
+          <span><b>Kaynak kodu indir (ZIP)</b><small>Python 3 ile <code>python ruzgarmc.py</code></small></span>
+          <svg class="ic arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </a>
+        <a class="extra-link" href="https://github.com/ruzgar-pixel/RuzgarLauncher#readme" target="_blank" rel="noopener">
+          <svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>
+          <span><b>Belgeler ve SSS</b><small>README: kurulum, ayarlar, sorun giderme</small></span>
+          <svg class="ic arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ NASIL ÇALIŞIR -->
+  <section class="section section-alt" id="nasil" aria-labelledby="nasil-h">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="kicker">Nasıl Çalışır?</p>
+        <h2 id="nasil-h">Üç adımda oyunda ol</h2>
+        <p class="section-lead">Kurulumdan ilk oyuna kadar tek yapman gereken birkaç tıklama.</p>
+      </header>
+
+      <ol class="steps">
+        <li class="step reveal">
+          <span class="step-no">01</span>
+          <span class="step-ic"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></span>
+          <h3>İndir</h3>
+          <p>Windows kurulum dosyasını (<code>RuzgarMC-Setup-2.0.0.exe</code>) indir. Kurulum istemiyorsan taşınabilir ZIP'i seç.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-no">02</span>
+          <span class="step-ic"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>
+          <h3>Kur</h3>
+          <p>Setup dosyasına çift tıkla, <b>Kur</b> de. Kısayollar oluşur ve RuzgarMC açılır. Python ya da Java aramana gerek yok.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-no">03</span>
+          <span class="step-ic"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg></span>
+          <h3>Oyna</h3>
+          <p>Örneğini oluştur; Minecraft sürümünü ve yükleyiciyi seç. <b>Oyna</b>'ya bas; Java ve oyun dosyaları ilk açılışta otomatik indirilir.</p>
+        </li>
+      </ol>
+
+      <p class="steps-note reveal">
+        <svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>
+        İlk açılışta Java ve oyun dosyaları indirildiği için biraz sürebilir. İlerlemeyi İndirmeler sayfasından ve canlı günlük panelinden izleyebilirsin.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================ SSS -->
+  <section class="section" id="sss" aria-labelledby="sss-h">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="kicker">SSS</p>
+        <h2 id="sss-h">Sıkça sorulan sorular</h2>
+        <p class="section-lead">Merak ettiklerin burada yoksa GitHub deposundaki README ve sorun giderme bölümüne göz atabilirsin.</p>
+      </header>
+
+      <div class="faq reveal">
+        <details open>
+          <summary>RuzgarMC ücretsiz mi?</summary>
+          <div class="faq-a"><p>Evet. Tamamen ücretsizdir ve MIT lisansıyla açık kaynaktır. Kaynak kodunu GitHub üzerinden inceleyebilir, kendi bilgisayarında derleyebilirsin.</p></div>
+        </details>
+        <details>
+          <summary>Python veya Java kurmam gerekiyor mu?</summary>
+          <div class="faq-a"><p>Hayır. Windows kurulum paketi (<code>RuzgarMC-Setup-2.0.0.exe</code>) ve taşınabilir sürüm Python istemez. Java tarafını da launcher halleder: her Minecraft sürümünün istediği Java bileşeni (8, 17, 21, 25…) yoksa Mojang'ın resmi çalışma zamanını indirip kullanır. İstersen Ayarlar → Oyun bölümünden kendi Java yolunu gösterebilirsin.</p></div>
+        </details>
+        <details>
+          <summary>Hangi Minecraft sürümleri destekleniyor?</summary>
+          <div class="faq-a"><p>Mojang manifestindeki tüm resmi sürümler (şu anda 936 adet): <b>1.21.11, 1.21.1, 1.20.1, 1.12.2, 1.7.10</b> dâhil kararlı sürümler, snapshot'lar ve eski Beta / Alpha sürümleri. Örnek oluştururken ve Örnek Ayarları'nda bu sürümlerin tamamı gruplu bir açılır listeden seçilebilir.</p></div>
+        </details>
+        <details>
+          <summary>Bir örneğin sürümünü sonradan değiştirebilir miyim?</summary>
+          <div class="faq-a"><p>Evet. <b>Örnek Ayarları → Minecraft sürümü ve yükleyici</b> bölümünden Minecraft sürümünü, mod yükleyicisini ve yükleyici sürümünü değiştirip kaydedebilirsin. Sürüm veya yükleyici değişince mevcut modlar silinmeden devre dışı bırakılır (<code>mods-disabled/</code>); dünyaların, ayarların ve kaynak paketlerin korunur. Yeni sürüm ilk oyunda otomatik indirilir.</p></div>
+        </details>
+        <details>
+          <summary>Hangi mod yükleyicileri ve modlar destekleniyor?</summary>
+          <div class="faq-a"><p>Vanilla, <b>Fabric</b>, <b>Forge</b>, <b>NeoForge</b> ve <b>Quilt</b>. Mod arama ve indirme işlemleri <b>Modrinth</b> üzerinden yapılır; sonuçlar örneğinin Minecraft sürümü ve yükleyicisiyle süzülür. Bir modun zorunlu bağımlılıkları varsa otomatik olarak birlikte kurulur.</p></div>
+        </details>
+        <details>
+          <summary>Launcher web sitesinden (tarayıcıdan) çalışır mı?</summary>
+          <div class="faq-a"><p>Hayır. RuzgarMC bir masaüstü uygulamasıdır: bilgisayarında yerel bir sunucu çalıştırır, dosya sistemine erişir ve Java / Minecraft süreçlerini başlatır. Tarayıcıdaki bir web sayfası bunları yapamaz. Bu yüzden launcher'ı indirip bilgisayarına kurman gerekir; bu site yalnızca tanıtım ve indirme sayfasıdır.</p></div>
+        </details>
+        <details>
+          <summary>Kaldırınca oyun dosyalarım ve modlarım silinir mi?</summary>
+          <div class="faq-a"><p>Hayır. Kaldırma işlemi yalnızca uygulama dosyalarını siler. Dünyaların, modların, ayarların ve indirilen oyun dosyaların <code>%APPDATA%\.ruzgarmc</code> klasöründe kalır (Windows'ta). İstersen örnek silinirken oyun dosyalarını da silmeyi ayrıca seçebilirsin.</p></div>
+        </details>
+        <details>
+          <summary>Windows dışında çalışır mı? Güncellemeleri nasıl alırım?</summary>
+          <div class="faq-a"><p>Hazır kurulum paketi Windows 10 / 11 (64-bit) içindir. Kaynak kodu Python 3 ile Linux ve macOS'ta da çalıştırılabilir (<code>python3 ruzgarmc.py</code>). Yeni sürümleri Ayarlar → Güncellemeler bölümüne GitHub depo adresini girerek kontrol edebilir ya da GitHub Releases sayfasını takip edebilirsin.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ SON CTA -->
+  <section class="section cta-section" aria-labelledby="cta-h">
+    <div class="container">
+      <div class="cta-band reveal">
+        <div class="glow glow-c" aria-hidden="true"></div>
+        <p class="kicker">Hazırsan</p>
+        <h2 id="cta-h">Gerisi kolay: indir, kur, oyna.</h2>
+        <p>RuzgarMC ile Minecraft'ın keyfini sür. Ücretsiz, Türkçe ve açık kaynak.</p>
+        <div class="cta-actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Setup-2.0.0.exe">
+            <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Kurulum paketini indir
+          </a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/ruzgar-pixel/RuzgarLauncher" target="_blank" rel="noopener">
+            <svg class="ic fill" aria-hidden="true"><use href="#i-github"/></svg> GitHub'da incele
+          </a>
+        </div>
+        <p class="cta-meta">Windows 10 / 11 · 64-bit · RuzgarMC-Setup-2.0.0.exe · 12,5 MB</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================================================ FOOTER -->
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="RuzgarMC Launcher ana sayfa">
+          <img src="assets/logo.svg" alt="" width="38" height="38">
+          <span class="brand-text"><b>RuzgarMC</b><small>LAUNCHER 2.0</small></span>
+        </a>
+        <p>Kendi sunucun ve bilgisayarın için tasarlanmış modern Minecraft başlatıcısı. Tüm sürümler, tüm yükleyiciler, tek tıkla mod kurulumu.</p>
+        <p class="footer-meta"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg> MIT Lisansı · Windows 10 / 11</p>
+      </div>
+
+      <nav class="footer-col" aria-label="Ürün bağlantıları">
+        <h4>Ürün</h4>
+        <ul>
+          <li><a href="#ozellikler">Özellikler</a></li>
+          <li><a href="#ekran-goruntuleri">Ekran Görüntüleri</a></li>
+          <li><a href="#nasil">Nasıl Çalışır?</a></li>
+          <li><a href="#sss">SSS</a></li>
+        </ul>
+      </nav>
+
+      <nav class="footer-col" aria-label="İndirme bağlantıları">
+        <h4>İndir</h4>
+        <ul>
+          <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Setup-2.0.0.exe">Kurulum paketi (.exe)</a></li>
+          <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases/download/v2.0.0/RuzgarMC-Portable-2.0.0.zip">Taşınabilir sürüm (.zip)</a></li>
+          <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher/releases" target="_blank" rel="noopener">Tüm sürümler (Releases)</a></li>
+          <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher/archive/refs/heads/main.zip" target="_blank" rel="noopener">Kaynak kodu (ZIP)</a></li>
+        </ul>
+      </nav>
+
+      <nav class="footer-col" aria-label="Proje bağlantıları">
+        <h4>Proje</h4>
+        <ul>
+          <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher" target="_blank" rel="noopener">GitHub deposu</a></li>
+          <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher#readme" target="_blank" rel="noopener">Belgeler (README)</a></li>
+          <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher/blob/main/LICENSE" target="_blank" rel="noopener">MIT Lisansı</a></li>
+          <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher/issues" target="_blank" rel="noopener">Hata bildir / öneri</a></li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="footer-bottom">
+      <p>© <span id="year">2026</span> RuzgarMC · MIT Lisansı ile açık kaynak.</p>
+      <p class="disclaimer">Minecraft, Mojang Studios'un ticari markasıdır. Bu proje Mojang veya Microsoft ile bağlantılı değildir.</p>
+    </div>
+  </div>
+</footer>
+
+<!-- ============================================================ LIGHTBOX -->
+<dialog class="lightbox" id="lightbox" aria-label="Ekran görüntüsü önizleme">
+  <button class="lightbox-close" type="button" data-lightbox-close aria-label="Kapat">
+    <svg class="ic" aria-hidden="true"><use href="#i-close"/></svg>
+  </button>
+  <img src="assets/screenshots/home.webp" alt="" width="1440" height="900">
+  <p class="lightbox-caption" id="lightboxCaption"></p>
+</dialog>
+
+<script src="assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Bağımlılıkları kur
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller pillow
+
+      - name: Sürümü belirle
+        id: ver
+        shell: pwsh
+        run: |
+          $ref = "${{ github.ref_name }}"
+          if ($ref -like "v*") { $ver = $ref.Substring(1) } else { $ver = (python -c "import ruzgarmc_engine as e; print(e.VERSION)").Trim() }
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Sürüm: $ver"
+
+      - name: İkon üret
+        run: python installer\make_icon.py
+
+      - name: RuzgarMC.exe derle (Python gerekmez)
+        run: python -m PyInstaller --noconfirm --clean RuzgarMC.spec
+
+      - name: Inno Setup kur
+        run: choco install innosetup --no-progress -y
+
+      - name: Kurulum paketi oluştur (RuzgarMC-Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" "installer\RuzgarMC.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Taşınabilir zip oluştur
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist\portable | Out-Null
+          Copy-Item dist\RuzgarMC.exe dist\portable\
+          Copy-Item README.md, LICENSE dist\portable\
+          Compress-Archive -Path dist\portable\* -DestinationPath "dist\RuzgarMC-Portable-$ver.zip" -Force
+
+      - name: Dosyaları listele
+        run: Get-ChildItem dist | Format-Table Name, Length
+
+      - name: GitHub Releases sayfasına yükle
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: RuzgarMC ${{ github.ref_name }}
+          files: |
+            dist/RuzgarMC-Setup-*.exe
+            dist/RuzgarMC-Portable-*.zip
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+
+      - name: Etiket yoksa derleme çıktısını sakla
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuzgarMC-windows
+          path: |
+            dist/RuzgarMC-Setup-*.exe
+            dist/RuzgarMC-Portable-*.zip

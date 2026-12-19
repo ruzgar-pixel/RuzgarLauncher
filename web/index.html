@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>RuzgarMC Launcher</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-theme="cyan">
+  <div id="bg" aria-hidden="true">
+    <canvas id="stars"></canvas>
+    <div class="glow glow-a"></div>
+    <div class="glow glow-b"></div>
+    <div class="glow glow-c"></div>
+  </div>
+
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo" title="RuzgarMC">R</div>
+      <button class="side-btn plus" id="sideAdd" title="Yeni örnek oluştur" data-icon="plus"></button>
+      <nav class="side-nav">
+        <button class="side-btn nav-btn" data-view="home" title="Ana Sayfa" data-icon="home"></button>
+        <button class="side-btn nav-btn" data-view="mods" title="Modlar" data-icon="puzzle"></button>
+        <button class="side-btn nav-btn" data-view="servers" title="Sunucular" data-icon="server"></button>
+        <button class="side-btn nav-btn" data-view="versions" title="Sürümler" data-icon="layers"></button>
+        <button class="side-btn nav-btn" data-view="downloads" title="İndirmeler" data-icon="download"></button>
+      </nav>
+      <div class="side-bottom">
+        <span class="side-ver" id="sideVer">2.0.0</span>
+        <button class="side-btn" id="sideSettings" title="Ayarlar" data-icon="settings"></button>
+        <button class="side-btn" id="sideQuit" title="Çıkış" data-icon="power"></button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <nav class="tabs" id="tabs">
+          <button class="tab" data-view="home">Ana Sayfa</button>
+          <button class="tab" data-view="mods">Modlar</button>
+          <button class="tab" data-view="servers">Sunucular</button>
+          <button class="tab" data-view="versions">Sürümler</button>
+          <button class="tab" data-view="downloads">İndirmeler</button>
+        </nav>
+        <button class="top-search" id="topSearch" title="Mod ara (Ctrl+K)">
+          <span class="ts-ic" data-icon="search"></span>
+          <span class="ts-label">Mod ara...</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button class="acct-chip" id="acctChip" title="Hesap ve Ayarlar">
+          <span class="acct-avatar" id="acctAvatar">R</span>
+          <span class="acct-name" id="acctName">Oyuncu</span>
+          <span class="acct-chev" data-icon="chevronDown"></span>
+        </button>
+      </header>
+      <main id="view" class="view"></main>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-root"></div>
+  <div id="launchDock" class="dock hidden"></div>
+  <button id="miniJobs" class="mini-jobs hidden"></button>
+  <div id="ctxMenu" class="ctx-menu hidden"></div>
+
+  <script src="/js/core.js"></script>
+  <script src="/js/views.js"></script>
+  <script src="/js/modals.js"></script>
+  <script src="/js/modbrowser.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
