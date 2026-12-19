@@ -729,6 +729,8 @@ figcaption b { color: #f1ecff; font-weight: 700; }
 .dl-ic .ic { width: 25px; height: 25px; }
 .dl-ic.purple { background: rgba(192, 132, 252, 0.12); border-color: rgba(192, 132, 252, 0.32); color: #d6b8ff; }
 .dl-ic.green { background: rgba(52, 211, 153, 0.11); border-color: rgba(52, 211, 153, 0.32); color: #6ee7b7; }
+.dl-ic.cyan { background: rgba(103, 232, 249, 0.11); border-color: rgba(103, 232, 249, 0.32); color: #67e8f9; }
+.dl-ic.pink { background: rgba(244, 114, 182, 0.12); border-color: rgba(244, 114, 182, 0.34); color: #f9a8d4; }
 .dl-pill {
   display: inline-flex;
   align-items: center;
@@ -775,7 +777,7 @@ figcaption b { color: #f1ecff; font-weight: 700; }
 .dl-android {
   margin-top: 22px;
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
   gap: 24px 34px;
   align-items: center;
   border-color: rgba(192, 132, 252, 0.32);
@@ -783,9 +785,25 @@ figcaption b { color: #f1ecff; font-weight: 700; }
     radial-gradient(560px 240px at 0% 0%, rgba(168, 85, 247, 0.17), transparent 72%),
     linear-gradient(165deg, rgba(24, 17, 42, 0.9), rgba(13, 9, 24, 0.84));
 }
+.dl-android > * { min-width: 0; }
+.dl-android-cta .btn { white-space: normal; line-height: 1.25; }
 .dl-android .dl-desc { margin-bottom: 16px; }
+.dl-macos {
+  border-color: rgba(103, 232, 249, 0.32);
+  background:
+    radial-gradient(560px 240px at 0% 0%, rgba(34, 211, 238, 0.14), transparent 72%),
+    linear-gradient(165deg, rgba(24, 17, 42, 0.9), rgba(13, 9, 24, 0.84));
+}
+.dl-ios {
+  border-color: rgba(244, 114, 182, 0.32);
+  background:
+    radial-gradient(560px 240px at 0% 0%, rgba(236, 72, 153, 0.15), transparent 72%),
+    linear-gradient(165deg, rgba(24, 17, 42, 0.9), rgba(13, 9, 24, 0.84));
+}
 .dl-android-cta { display: flex; flex-direction: column; align-items: stretch; }
+.dl-android-cta .btn + .btn { margin-top: 10px; }
 .dl-android-cta .dl-note { margin-top: 12px; }
+.dl-android-main .dl-file { line-height: 1.55; }
 .check-list-cols {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 22px;
@@ -1138,7 +1156,7 @@ html.js .reveal.in { opacity: 1; transform: none; }
   .section { padding: 72px 0; }
   .section-head { margin-bottom: 36px; }
   .dl-grid { grid-template-columns: 1fr; }
-  .dl-android { grid-template-columns: 1fr; }
+  .dl-android { grid-template-columns: minmax(0, 1fr); }
   .steps { grid-template-columns: 1fr; }
   .gallery-grid { grid-template-columns: 1fr; }
   .cta-band { padding: 44px 22px; }

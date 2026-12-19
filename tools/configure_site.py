@@ -89,7 +89,17 @@ def main():
         r"https://[A-Za-z0-9-]+\.github\.io"
         r"(?:/(?!(?:assets|favicon\.ico|robots\.txt|sitemap\.xml|404\.html|index\.html)(?:[/\"'?#]|$))[A-Za-z0-9._-]+)?"
     )
+    # Yalnızca bu projenin kendi deposuna (şablon adı "ruzgarmc" veya mevcut ad
+    # "RuzgarLauncher") giden bağlantılar taşınır; FCL, AngelAuraMC gibi üçüncü
+    # taraf ya da çatal depoların (RuzgarMC-Android, RuzgarMC-iOS) adresleri korunur.
     re_gh = re.compile(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
+    own_repo_names = {"ruzgarmc", "ruzgarlauncher"}
+
+    def _rewrite_gh(match):
+        name = match.group(0).rstrip("/").rsplit("/", 1)[-1]
+        if name.lower() in own_repo_names:
+            return gh_root
+        return match.group(0)
 
     html = index.read_text(encoding="utf-8")
 
@@ -129,7 +139,7 @@ def main():
             continue
         s = p.read_text(encoding="utf-8")
         orig = s
-        s = re_gh.sub(gh_root, s)
+        s = re_gh.sub(_rewrite_gh, s)
         s = re_pages.sub(pages_root, s)
         s = s.replace("KULLANICI_ADIN", user)
         s = s.replace("kullaniciadin", user_l)

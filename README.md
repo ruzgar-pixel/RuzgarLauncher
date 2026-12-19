@@ -1,10 +1,14 @@
 # RuzgarMC Launcher 2.0
 
-Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft başlatıcısı. Koyu mor / neon cam arayüzü, tek tıkla oyun başlatma, **tüm Minecraft sürümlerinde mod kurulumu** (Fabric, Forge, Quilt, NeoForge — Modrinth üzerinden), **otomatik Java indirme**, PC'lere kolay kurulum ve Android için Fold Craft Launcher tabanlı beta APK.
+Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft başlatıcısı. Koyu mor / neon cam arayüzü, tek tıkla oyun başlatma, **tüm Minecraft sürümlerinde mod kurulumu** (Fabric, Forge, Quilt, NeoForge — Modrinth üzerinden), **otomatik Java indirme**, Windows ve macOS (Apple Silicon / Intel) için masaüstü paketleri, Android için Fold Craft Launcher tabanlı beta APK ve iPhone / iPad için Amethyst tabanlı beta IPA.
 
 > Windows için hazır **kurulum dosyası** (`RuzgarMC-Setup-2.0.0.exe`) Python istemez. Kaynak koddan çalıştırmak için tek gereksinim Python 3'tür (ekstra paket gerekmez). Java, oyun dosyaları, kütüphaneler ve varlıklar ilk başlatmada bu bilgisayara otomatik indirilir.
 >
+> **macOS (beta):** `RuzgarMC-macOS-arm64-2.0.0.zip` (Apple Silicon) ve `RuzgarMC-macOS-x86_64-2.0.0.zip` (Intel) — imzasız `.app` paketleri. Ayrıntılar: [macOS (beta)](#macos-beta).
+>
 > **Android (beta):** Telefon ve tabletler için `RuzgarMC-Android-2.0.0-arm64.apk` (165 MB) — Android 8.0+, arm64-v8a. Ayrıntılar: [Android (beta)](#android-beta).
+>
+> **iOS (beta):** iPhone / iPad için `RuzgarMC-iOS-2.0.0.ipa` (180 MB) ve TrollStore varyantı `RuzgarMC-iOS-2.0.0-trollstore.tipa` — imzasız / yan yükleme (sideload), JIT gerekir. Ayrıntılar: [iOS (beta)](#ios-beta).
 
 ---
 
@@ -23,6 +27,7 @@ Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft b
 - **Güncelleme kontrolü** — GitHub deposu adresini girdikten sonra yeni sürüm etiketlerini (release) kontrol eder.
 - **Bağımlılıksız** — Yalnızca Python standart kütüphanesi + HTML/CSS/JS. `pip install` yok, derleme adımı yok.
 - **Android (beta)** — [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher) tabanlı, RuzgarMC adı / simgesi / mor temasıyla yeniden markalanmış ayrı APK (`RuzgarMC-Android-2.0.0-arm64.apk`). Sürüm yönetimi, Java çalışma zamanları, mod kurulumu ve oyunu başlatma FCL çekirdeğinden gelir; PC sürümündeki Python arayüzü Android'de yoktur.
+- **iOS (beta)** — [Angel Aura Amethyst](https://github.com/AngelAuraMC/Amethyst-iOS) (Amethyst-iOS) tabanlı, RuzgarMC adı / simgesiyle yeniden markalanmış imzasız IPA (`com.ruzgarpixel.ruzgarmc-2.0.0-ios.ipa` ve TrollStore için `-trollstore.tipa`). iPhone / iPad'de Java Edition'ı çalıştırır; App Store'dan kurulamaz, yan yükleme (TrollStore / AltStore / SideStore / StikDebug) ve JIT gerektirir. PC sürümündeki Python arayüzü iOS'ta yoktur.
 
 ---
 
@@ -44,7 +49,15 @@ Manuel çalıştırma:
 python ruzgarmc.py
 ```
 
-### Linux / macOS
+### macOS (beta)
+
+**Hazır paket:** Releases sayfasından mimarine uygun ZIP'i indir: Apple Silicon (M1/M2/M3/M4…) için `RuzgarMC-macOS-arm64-2.0.0.zip`, Intel için `RuzgarMC-macOS-x86_64-2.0.0.zip`. ZIP'i çıkar, içindeki `RuzgarMC.app` uygulamasını `Applications` klasörüne sürükle. Paket Python, Java veya ek bir araç istemez; `web/` arayüzü uygulamanın içine gömülüdür. macOS 11 (Big Sur) veya üzeri gerekir.
+
+Paket **imzasız** (ad-hoc) olduğu için ilk açılışta macOS "geliştirici doğrulanamadı" uyarısı verebilir. `RuzgarMC.app`'e sağ tık → **Aç** → **Aç** de ya da Terminal'de `xattr -dr com.apple.quarantine /Applications/RuzgarMC.app` çalıştır. Başlatıcı sistemdeki Chrome, Edge, Chromium veya Brave tarayıcılarından birini çerçevesiz uygulama penceresi olarak açar; hiçbiri yoksa varsayılan tarayıcıda sekme açar. Oyun klasörü `~/.ruzgarmc` altında tutulur.
+
+macOS paketi `.github/workflows/macos.yml` ile GitHub Actions'ın `macos-15` (arm64) ve `macos-15-intel` (x86_64) runner'larında derlenir; `RuzgarMC.spec` aynı kaynaktan Windows'ta `RuzgarMC.exe`, macOS'te `RuzgarMC.app` üretir.
+
+### Linux / macOS (kaynak koddan)
 
 ```sh
 chmod +x RuzgarMC.sh
@@ -73,6 +86,22 @@ RuzgarMC Android, [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLau
 - **Fare ve performans (sağ panel):** `Mouse` bölümünde Click/Slide modu, hassasiyet ve imleç boyutu; `Debug` bölümünde `Sustained Performance Mode`, `Show FPS`, `Force Resolution Size` ayarları bulunur.
 
 **Chunk / performans optimizasyonu:** FCL çekirdeğinde tek tuşlu bir "chunk optimizasyonu" anahtarı yoktur. Bunun yerine sürüm ayarlarından **OpenGL Implementation** (varsayılan `Krypton Wrapper`; diğerleri `MobileGlues`, `Kopper Zink`, `VGPU`, `Holy GL4ES`) ve bellek miktarı seçilir; Fabric kurulu sürümlere launcher içindeki Modrinth / CurseForge indirme sayfasının **Optimization** kategorisinden Sodium, Lithium, FerriteCore, ImmediatelyFast (chunk üretimi için C2ME) kurulabilir. Oyun içi video ayarlarında Render Distance ve Simulation Distance düşürülmeli, Graphics `Fast`, Particles `Minimal`, Mipmap `0–1` yapılmalı ve shader kapatılmalıdır. Sodium/Embeddium, `GL4ES` ve `VGPU` ile uyumsuz olabilir; bu durumda `MobileGlues`, `Krypton Wrapper` veya `Kopper Zink` kullanılmalıdır.
+
+### iOS (beta)
+
+**Hazır IPA:** GitHub Releases sayfasından iki dosyadan birini indir:
+
+- `RuzgarMC-iOS-2.0.0-trollstore.tipa` (180 MB) — **TrollStore** kullanıyorsan bunu seç (JIT'i kendisi etkinleştirir; `platform-application` ve sandbox'sız JIT yetkileriyle imzalanmıştır).
+- `RuzgarMC-iOS-2.0.0.ipa` (180 MB) — AltStore / SideStore / StikDebug / jailbreak ile yan yükleme için (sandbox içinde çalışır, JIT ayrıca etkinleştirilmelidir).
+
+RuzgarMC iOS, [AngelAuraMC/Amethyst-iOS](https://github.com/AngelAuraMC/Amethyst-iOS) (Angel Aura Amethyst) projesinin **GPL-3.0** lisanslı bir çatalıdır: uygulama adı **RuzgarMC**, paket kimliği `com.ruzgarpixel.ruzgarmc`, URL şeması `ruzgarmc`, sürümü `2.0.0`, simgeleri ve logosu RuzgarMC markasına göre değiştirilmiştir. Sürüm yönetimi, Java çalışma zamanları (8 / 17 / 21 / 25), Fabric / Forge / Quilt kurulumu, özel kontroller ve oyunu başlatma Amethyst (Boardwalk / PojavLauncher soyu) çekirdeğinden gelir; PC sürümündeki Python arayüzü burada yoktur.
+
+- Kaynak kod: https://github.com/ruzgar-pixel/RuzgarMC-iOS
+- Gereksinim: iOS / iPadOS 14.0 veya üzeri, arm64 cihaz (iPhone 6s ve sonrası, iPad 5. nesil ve sonrası, iPad mini 4 ve sonrası, tüm iPad Pro'lar, iPod touch 7. nesil)
+- **App Store'dan kurulamaz.** İmzasız (ad-hoc) beta derlemedir; yalnızca TrollStore ile `.tipa` dosyasını açarak ya da AltStore / SideStore / StikDebug ile yan yükleyerek kurulur.
+- **JIT gerekir.** TrollStore dışındaki yöntemlerde oyunun açılması için JIT etkinleştirilmelidir (AltServer / SideStore / StikDebug eşleştirmesi ya da jailbreak). Ayrıntılı yönergeler için [Amethyst wiki](https://wiki.angelauramc.dev/wiki/getting_started/INSTALL.html#ios) ve [JIT SSS](https://wiki.angelauramc.dev/wiki/faq/ios/JIT.html) sayfalarına bakabilirsin (arayüzde uygulama adı RuzgarMC görünür).
+- Yeniden derleme: `RuzgarMC-iOS` deposunda **Actions → RuzgarMC iOS Build → Run workflow**; GitHub'ın `macos-15` runner'ında `ldid`, GNU make, Zulu JDK 8 ve Xcode ile derlenir, JRE paketlerini (8 / 17 / 21 / 25) `assets.angelauramc.dev` adresinden indirir ve hem normal IPA'yı hem de TrollStore JIT yetkili `.tipa` dosyasını üretir. Derleme çıktıları `com.ruzgarpixel.ruzgarmc-2.0.0-ios.ipa` / `...-ios-trollstore.tipa` adıyla artefakt olarak yüklenir; Releases'te `RuzgarMC-iOS-2.0.0.ipa` ve `RuzgarMC-iOS-2.0.0-trollstore.tipa` adlarıyla yayımlanır.
+- Bu ortamda fiziksel iPhone / iPad üzerinde kurulum ve oyun başlatma testi yapılmamıştır.
 
 ### Komut satırı seçenekleri
 
@@ -182,7 +211,7 @@ git tag v2.0.0
 git push origin v2.0.0
 ```
 
-`v` ile başlayan bir etiket gönderdiğinde **`.github/workflows/release.yml`** otomatik çalışır (Windows runner): `RuzgarMC.exe` (PyInstaller) → `RuzgarMC-Setup-<sürüm>.exe` (Inno Setup) ve `RuzgarMC-Portable-<sürüm>.zip` üretilip GitHub Releases sayfasına yükler. Birkaç dakika içinde deponun **Releases** bölümünde görünür. Yeni sürümler için sürüm numarasını (`ruzgarmc_engine.py` içindeki `VERSION`) güncelleyip yeni etiket gönder: `v2.0.1`, `v2.1.0` …
+`v` ile başlayan bir etiket gönderdiğinde **`.github/workflows/release.yml`** otomatik çalışır (Windows runner): `RuzgarMC.exe` (PyInstaller) → `RuzgarMC-Setup-<sürüm>.exe` (Inno Setup) ve `RuzgarMC-Portable-<sürüm>.zip` üretilip GitHub Releases sayfasına yükler. Aynı etiket **`.github/workflows/macos.yml`** akışını da tetikler: `macos-15` ve `macos-15-intel` runner'larında sırasıyla `RuzgarMC-macOS-arm64-<sürüm>.zip` ve `RuzgarMC-macOS-x86_64-<sürüm>.zip` (imzasız `RuzgarMC.app`) üretilip Releases'e eklenir. Yeni sürümler için sürüm numarasını (`ruzgarmc_engine.py` içindeki `VERSION`) güncelleyip yeni etiket gönder: `v2.0.1`, `v2.1.0` …
 
 Kurulum dosyasını kendi bilgisayarında üretmek için (Windows, Python + Inno Setup 6 kurulu olmalı):
 
@@ -211,9 +240,9 @@ Başka bir bilgisayara kurmak için Releases sayfasından `RuzgarMC-Setup-2.0.0.
 
 ### Tanıtım ve indirme sitesi (GitHub Pages + Google)
 
-`docs/` klasöründe bağımsız (derleme gerektirmeyen) bir **tanıtım ve indirme sitesi** hazır: koyu mor / neon cam tasarım, gerçek launcher ekran görüntüleri ve büyütme (lightbox), özellik kartları, kurulum / taşınabilir / Android APK indirme kartları, 3 adımlık kurulum, SSS, mobil uyumlu menü, SEO etiketleri (description, canonical, Open Graph, Twitter kartı, JSON-LD `SoftwareApplication`), `sitemap.xml`, `robots.txt` ve `404.html`. Tüm indirme düğmeleri **GitHub Releases** üzerindeki dosyalara doğrudan bağlanır.
+`docs/` klasöründe bağımsız (derleme gerektirmeyen) bir **tanıtım ve indirme sitesi** hazır: koyu mor / neon cam tasarım, gerçek launcher ekran görüntüleri ve büyütme (lightbox), özellik kartları, Windows kurulum / taşınabilir, macOS (arm64 / x86_64), Android APK ve iOS (IPA / TrollStore TIPA) indirme kartları, 3 adımlık kurulum, SSS, mobil uyumlu menü, SEO etiketleri (description, canonical, Open Graph, Twitter kartı, JSON-LD `SoftwareApplication`), `sitemap.xml`, `robots.txt` ve `404.html`. Tüm indirme düğmeleri **GitHub Releases** üzerindeki dosyalara doğrudan bağlanır.
 
-> RuzgarMC'nin PC sürümü bir **masaüstü uygulamasıdır**; web sitesi (GitHub Pages vb.) üzerinden tarayıcıda çalıştırılamaz. Çünkü launcher bilgisayarında yerel bir Python sunucusu çalıştırır, dosya sistemine erişir, Java ve Minecraft süreçlerini başlatır; tarayıcı sayfası bunları yapamaz. Site yalnızca tanıtım ve indirme sayfasıdır; kullanıcılar PC için `RuzgarMC-Setup-2.0.0.exe` (veya taşınabilir ZIP), Android için ise `RuzgarMC-Android-2.0.0-arm64.apk` dosyasını indirir. Android APK'sı FCL tabanlı ayrı bir uygulamadır.
+> RuzgarMC'nin PC sürümü bir **masaüstü uygulamasıdır**; web sitesi (GitHub Pages vb.) üzerinden tarayıcıda çalıştırılamaz. Çünkü launcher bilgisayarında yerel bir Python sunucusu çalıştırır, dosya sistemine erişir, Java ve Minecraft süreçlerini başlatır; tarayıcı sayfası bunları yapamaz. Site yalnızca tanıtım ve indirme sayfasıdır; kullanıcılar Windows için `RuzgarMC-Setup-2.0.0.exe` (veya taşınabilir ZIP), macOS için `RuzgarMC-macOS-arm64-2.0.0.zip` / `RuzgarMC-macOS-x86_64-2.0.0.zip`, Android için `RuzgarMC-Android-2.0.0-arm64.apk`, iPhone / iPad için ise `RuzgarMC-iOS-2.0.0.ipa` ya da `RuzgarMC-iOS-2.0.0-trollstore.tipa` dosyasını indirir. Android APK'sı FCL, iOS IPA'sı Amethyst tabanlı ayrı uygulamalardır.
 
 **1) Site bağlantılarını kendi GitHub hesabına göre ayarla.** `docs/` içindeki dosyalar önce yer tutucu (`KULLANICI_ADIN`, `kullaniciadin`) ve `v2.0.0` sürümüyle gelir. Tek komutla hepsini gerçek adreslere çevir:
 
@@ -257,8 +286,10 @@ Aşağıdaki kombinasyonlar gerçek indirme + oyun başlatma ile test edilmişti
 - **NeoForge 21.1.x** (Minecraft 1.21.1; otomatik Java 21)
 - **Sürüm değiştirme** — Fabric **1.21.1** örneği Örnek Ayarları'ndan **1.20.1**'e çevrilip kaydedildi; eski modlar otomatik devre dışı bırakıldı ve oyun yeni sürümle başarıyla başlatıldı.
 - **Sürüm listesi** — Örnek oluşturma ve Örnek Ayarları açılır listesinde 936 resmi sürümün tamamı (1.21.11, 1.20.1 dâhil) doğrulandı; Sürümler sayfası tüm sürümleri tek listede gösterir. Ana sayfadaki "son oynama" zamanı da doğru tarihle gösterilir.
-- **Tanıtım sitesi (`docs/`)** — 1440×900 masaüstü ve 390×844 mobil görünümde 24 otomatik kontrol geçti: başlık/meta/canonical/OG/JSON-LD, tüm görseller ve tembel yükleme, yerel bağlantılar, indirme bağlantıları, galeri lightbox'ı, SSS akordeonu, mobil menü, 404 sayfası, yatay taşma yok, konsol hatası yok. `tools/configure_site.py` farklı kullanıcı / depo / sürüm ve kullanıcı sitesi (`kullanici.github.io`) senaryolarıyla test edildi. Android APK indirme kartı ve bağlantıları eklendikten sonra site kontrolleri yenilendi.
+- **Tanıtım sitesi (`docs/`)** — 1440×900, 1024×768, 768×1024, 390×844 ve 360×740 görünümlerinde otomatik kontroller geçti: başlık/meta/canonical/OG/JSON-LD, tüm görseller ve tembel yükleme, yerel bağlantılar, galeri lightbox'ı, SSS akordeonu, mobil menü, 404 sayfası, yatay taşma yok (tüm genişliklerde `scrollWidth == clientWidth`), konsol hatası yok. macOS ve iOS indirme kartları, bağlantıları (7 Releases dosyasının tamamı HTTP 206 ile doğrulandı) ve JSON-LD `#app-macos` / `#app-ios` girdileri eklendikten sonra kontroller yenilendi. `tools/configure_site.py` yalnızca bu projenin kendi deposunu taşıyacak, FCL / AngelAuraMC ve çatal depo bağlantılarını koruyacak şekilde güncellenip farklı kullanıcı / depo senaryolarıyla test edildi.
 - **Android APK (beta)** — `ruzgar-pixel/RuzgarMC-Android` çatalında uygulama adı `RuzgarMC`, `versionCode 20000` / `versionName 2.0.0`, RuzgarMC ikonları (legacy, adaptive foreground, round ve `img_app.png`) ve mor tema renkleriyle GitHub Actions `Build` akışı 5 mimari (`all`, `arm`, `arm64`, `x86`, `x86_64`) için başarıyla tamamlandı. `RuzgarMC-Android-2.0.0-arm64.apk` (173.256.965 bayt ≈ 165 MB, 1462 girdi, yalnızca `arm64-v8a`, imzalı) Releases'e yüklendi; APK içindeki uygulama adı (`RuzgarMC`), paket adı (`com.tungsten.fcl.debug`) ve marka ikonları doğrulandı. Fiziksel cihaz veya emülatörde oyun başlatma testi bu ortamda yapılamadı (Android cihaz/emülatör yok).
+- **macOS paketleri (beta)** — `RuzgarMC.spec` ve `.github/workflows/macos.yml` ile GitHub Actions'ın `macos-15` (arm64) ve `macos-15-intel` (x86_64) runner'larında PyInstaller derlemesi başarıyla tamamlandı. `RuzgarMC-macOS-arm64-2.0.0.zip` (10.180.310 bayt ≈ 9,7 MB) ve `RuzgarMC-macOS-x86_64-2.0.0.zip` (10.378.896 bayt ≈ 9,9 MB) Releases'e yüklendi. Her iki ZIP'in bütünlüğü (95 girdi), `RuzgarMC.app/Contents/MacOS/RuzgarMC` Mach-O mimarisi (`arm64` `0x100000c` / `x86_64` `0x1000007`), `Info.plist` (`com.ruzgarpixel.ruzgarmc`, `RuzgarMC`, en düşük macOS 11.0), `RuzgarMC.icns` ve gömülü `web/index.html` doğrulandı. Paketler imzasız (ad-hoc) olduğu için Gatekeeper ilk açılışta uyarı verir. Gerçek bir Mac üzerinde açılış / oyun başlatma testi bu ortamda yapılamadı (macOS cihaz yok).
+- **iOS IPA'ları (beta)** — `ruzgar-pixel/RuzgarMC-iOS` çatalında `Natives/Info.plist` adı `RuzgarMC`, çalıştırılabilir dosya `RuzgarMC`, paket kimliği `com.ruzgarpixel.ruzgarmc`, URL şeması `ruzgarmc`, sürüm `2.0.0`, en düşük iOS 14.0 olarak yeniden markalandı; ikonlar (Light / Dark / Development / Monochrome / legacy PNG'ler), logo, tüm `.lproj` dizeleri ve `NOTICE` güncellendi. GitHub Actions `RuzgarMC iOS Build` akışı `macos-15` runner'ında (ldid, GNU make, Zulu JDK 8, Xcode 16.4 / iOS 18.5 SDK, JRE 8 / 17 / 21 / 25) başarıyla tamamlandı; Xcode 26 API'lerine bağımlı üç derleme uyumsuzluğu (`mach/mach.h`, `sharesBackground`, `_UISolariumEnabled`) giderildi. Üretilen `RuzgarMC-iOS-2.0.0.ipa` (188.921.327 bayt ≈ 180 MB) ve `RuzgarMC-iOS-2.0.0-trollstore.tipa` (188.921.591 bayt ≈ 180 MB) Releases'e yüklendi. Her iki paketin ZIP bütünlüğü (584 girdi), `Payload/RuzgarMC.app/Info.plist` alanları, `arm64` Mach-O çalıştırılabilir dosya, `Assets.car` + `AppIcon*.png`, `Localizable.strings` içinde `RuzgarMC` adı ve `java_runtimes/` (390 girdi) doğrulandı; IPA yan yükleme yetkileriyle (`get-task-allow`, `container-required`, `jb.pmap_cs.custom_trust`), TIPA ise TrollStore JIT yetkileriyle (`platform-application`, `no-sandbox`, `get-task-allow`) imzalandı. Paketler imzasız / ad-hoc olduğundan App Store'dan kurulamaz; TrollStore veya AltStore / SideStore + JIT gerekir. Fiziksel iPhone / iPad üzerinde kurulum ve oyun başlatma testi bu ortamda yapılamadı (iOS cihaz yok).
 
 Quilt ve diğer Minecraft / yükleyici sürümleri de aynı mekanizmaları kullanır; ancak bu sürümde ayrıca tek tek başlatma testinden geçirilmemiştir.
 
@@ -278,6 +309,12 @@ Quilt ve diğer Minecraft / yükleyici sürümleri de aynı mekanizmaları kulla
 | İndirmeler yavaş / kopuyor | Ayarlar → Ağ'dan eşzamanlı indirme sayısını düşür (ör. 4). Yarım kalan dosyalar sonraki denemede devam eder. |
 | Android: "Uygulama yüklenemedi" | APK yalnızca `arm64-v8a` (64-bit ARM) içindir. Telefon ayarlarından bu kaynağa bilinmeyen uygulama yükleme iznini ver; APK'nın indiği dosyanın `RuzgarMC-Android-2.0.0-arm64.apk` olduğundan emin ol. |
 | Android: oyun açılmıyor / siyah ekran | RuzgarMC Android'de oyun başlatma FCL tarafından yapılır; FCL ayarlarından renderer (GL4ES / VirGL / Zink / MobileGlues) ve cihaz sürücüsü seçeneklerini dene, FCL belgelerine ve günlüklere bak. |
+| macOS: "RuzgarMC doğrulanamadı" / hasarlı uyarısı | Paket imzasız (ad-hoc) olduğu için Gatekeeper engeller. `RuzgarMC.app`'e sağ tık → **Aç** → **Aç** de ya da Terminal'de `xattr -dr com.apple.quarantine /Applications/RuzgarMC.app` çalıştır. ZIP'i macOS'in kendi Arşiv Yardımcılığı / `ditto` ile çıkar. |
+| macOS: "Apple Silicon gerekiyor" / "Intel uyumlu değil" | Mimariye uygun paketi indirdiğinden emin ol: M serisi için `RuzgarMC-macOS-arm64-2.0.0.zip`, Intel için `RuzgarMC-macOS-x86_64-2.0.0.zip`. |
+| macOS: pencere açılmıyor | Chrome, Edge, Chromium veya Brave kurulu mu bak; yoksa varsayılan tarayıcıda sekme açılır. Terminal'den `./RuzgarMC.app/Contents/MacOS/RuzgarMC --debug` veya `python3 ruzgarmc.py --debug` ile hatayı gör. |
+| iOS: IPA kurulamıyor | App Store'dan veya Safari'den kurulamaz. TrollStore'da `.tipa` dosyasını Paylaş → TrollStore ile aç; AltStore / SideStore'da `.ipa` dosyasını içe aktar. Cihaz arm64 ve iOS / iPadOS 14.0+ olmalı. |
+| iOS: oyun açılmadan kapanıyor | JIT etkin değildir. TrollStore sürümünü (`-trollstore.tipa`) kullan ya da AltServer / SideStore / StikDebug ile JIT'i etkinleştir. Ayrıntılar: Amethyst wiki (JIT SSS). |
+| iOS: "uygulama süresi doldu" / imza hatası | Ücretsiz Apple ID ile yan yüklenen IPA'ların imzası 7 gün sonra dolar; SideStore / AltStore ile yenile ya da TrollStore kullan. |
 
 Tanılama bilgilerini **Ayarlar → Gizlilik ve Veriler → Tanılama bilgilerini kopyala** ile alıp hata bildirimlerine ekleyebilirsin.
 
@@ -303,7 +340,7 @@ web/
     └── modbrowser.js Mod tarayıcısı (Modrinth)
 RuzgarMC.bat          Windows başlatıcı (Python yoksa kurulum yönlendirmesi)
 RuzgarMC.sh           Linux / macOS başlatıcı
-RuzgarMC.spec         PyInstaller tanımı: tek dosyalık RuzgarMC.exe (web/ gömülü)
+RuzgarMC.spec         PyInstaller tanımı: Windows'ta tek dosyalık RuzgarMC.exe, macOS'te RuzgarMC.app (web/ gömülü)
 installer/
 ├── make_icon.py      RuzgarMC.ico üretir (Pillow)
 ├── RuzgarMC.iss      Inno Setup kurulum betiği (RuzgarMC-Setup-<sürüm>.exe)
@@ -317,7 +354,9 @@ docs/                 Tanıtım ve indirme sitesi (GitHub Pages: main /docs)
 tools/
 └── configure_site.py Kullanıcı adı / depo / sürüm bağlantılarını siteye işler
 .github/workflows/release.yml   Etiketlenince exe + setup.exe + portable zip üretip Releases'e yükler
+.github/workflows/macos.yml     Etiket veya elle çalıştırınca macOS arm64 + x86_64 .app ZIP'lerini üretir
 ruzgar-pixel/RuzgarMC-Android  Ayrı depo: Android APK (Fold Craft Launcher çatalı, GPL-3.0)
+ruzgar-pixel/RuzgarMC-iOS      Ayrı depo: iOS beta IPA (Angel Aura Amethyst çatalı, GPL-3.0)
 ```
 
 ### Yerel API (özet)
@@ -331,5 +370,7 @@ Arayüz aynı sunucudaki `/api/*` uçlarını kullanır: `bootstrap`, `jobs`, `v
 Bu proje **MIT Lisansı** ile yayınlanmıştır — ayrıntılar için [LICENSE](LICENSE).
 
 Android sürümü (`ruzgar-pixel/RuzgarMC-Android`), **GNU GPL-3.0** lisanslı [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher) projesinin çatalıdır ve GPL-3.0 altında dağıtılır; kaynak kodu aynı depoda herkese açıktır. FCL, HMCL, Amethyst-Android ve diğer üçüncü taraf bileşenlerin telif ve lisans bildirimleri ilgili depoda korunmaktadır. Android APK'sı FCL ekosisteminin oyun başlatma yığınını kullanır; RuzgarMC adı, simgeleri ve tema renkleri bu projeye özeldir.
+
+iOS sürümü (`ruzgar-pixel/RuzgarMC-iOS`), **GNU GPL-3.0** lisanslı [Angel Aura Amethyst (Amethyst-iOS)](https://github.com/AngelAuraMC/Amethyst-iOS) projesinin çatalıdır ve GPL-3.0 altında dağıtılır; değiştirilmiş kaynak kodu ve `NOTICE` dosyası aynı depoda herkese açıktır. Amethyst-iOS; Boardwalk, PojavLauncher, Caciocavallo, GL4ES, Mesa, MetalANGLE, MoltenVK, MobileGlues, Azul Zulu OpenJDK, LWJGL, shaderc gibi üçüncü taraf bileşenleri içerir; bunların lisans ve telif bildirimleri `RuzgarMC-iOS` deposundaki üst proje belgelerinde ve `LICENSE` / `NOTICE` dosyalarında korunmaktadır. iOS IPA'sı Amethyst çekirdeğinin oyun başlatma yığınını kullanır; RuzgarMC adı, simgeleri ve marka öğeleri bu projeye özeldir. RuzgarMC; Mojang, Microsoft, Angel Aura MC, Fold Craft Launcher veya PojavLauncher ekipleriyle bağlantılı değildir.
 
 Minecraft, Mojang Studios'un ticari markasıdır. Bu proje Mojang veya Microsoft ile bağlantılı değildir. Oyun dosyaları Mojang'ın resmi sunucularından, modlar Modrinth'ten, yükleyiciler Fabric / QuiltMC / Forge / NeoForged ekiplerinin resmi kaynaklarından indirilir. Çevrimdışı (offline) hesap desteği yalnızca kendi sunucun ve yerel kullanım içindir.
