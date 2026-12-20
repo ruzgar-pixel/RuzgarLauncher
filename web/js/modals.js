@@ -162,6 +162,7 @@ function setGeneral() {
       setRow('Başlangıç sekmesi', 'RuzgarMC açıldığında hangi sayfanın gösterileceğini seç.',
         '<select class="input" data-change="set-start-view">' + opts + '</select>') +
       setRow('Masaüstü bildirimleri', 'İndirme, mod kurulumu ve oyun açılışı için sağ altta küçük bildirim balonları göster.', toggleSwitch('set-toggle', 'notifications', cfg.notifications !== false)) +
+      setRow('Otomatik güncelleme bildirimi', 'Başlatıcı açıldığında yeni sürüm var mı diye kontrol eder; varsa ekranın üstünde "Güncelle" düğmesi gösterir.', toggleSwitch('set-toggle', 'auto_update', cfg.auto_update !== false)) +
       setRow('Dil', 'Arayüz dili', '<span class="badge gray">Türkçe</span>') +
       setRow('Başlatıcı sürümü', 'Yüklü RuzgarMC sürümü', '<span class="badge accent">v' + esc(S.boot.version) + '</span>') +
     '</div>' +
@@ -341,18 +342,32 @@ function setUpdates() {
     } else if (u.error) {
       res = noticeHtml('danger', 'Güncelleme kontrol edilemedi: ' + esc(u.error));
     } else if (u.update_available) {
-      res = noticeHtml('info', '<b>Yeni sürüm mevcut: v' + esc(u.latest) + '</b> (sen: v' + esc(u.current) + '). İndirmek için GitHub Releases sayfasını aç.',
-        '<a class="btn primary sm" href="' + esc(u.url || (cfg.repo_url + '/releases')) + '" target="_blank" rel="noopener">' + ic('external', 14) + ' Sürümü indir</a>');
+      const inst = u.installer;
+      const port = u.portable;
+      const sizeTxt = inst && inst.size ? ' (' + (inst.size / 1048576).toFixed(1).replace('.', ',') + ' MB)' : '';
+      const job = S.updateJobId ? S.jobs.find((j) => j.id === S.updateJobId) : null;
+      let action;
+      if (job && (job.status === 'queued' || job.status === 'running')) {
+        action = '<span class="muted" style="font-size:12.5px">' + ic('download', 14) + ' Güncelleme indiriliyor...</span>';
+      } else if (job && job.status === 'done') {
+        action = '<button class="btn primary sm" data-action="update-install">' + ic('refresh', 14) + ' Kur ve yeniden başlat</button>';
+      } else {
+        action = '<button class="btn primary sm" data-action="update-start">' + ic('download', 14) + ' Güncelle' + esc(sizeTxt) + '</button>';
+      }
+      res = noticeHtml('info', '<b>Yeni sürüm mevcut: v' + esc(u.latest) + '</b> (sen: v' + esc(u.current) + '). Tek tuşla indirip kurabilirsin.' +
+        (inst ? '<div style="margin-top:4px;font-size:12px" class="muted">Windows kurulum paketi: ' + esc(inst.name) + esc(sizeTxt) + '</div>' : '') +
+        (port ? '<div style="margin-top:2px;font-size:12px" class="muted">Taşınabilir zip: ' + esc(port.name) + ' (' + (port.size / 1048576).toFixed(1).replace('.', ',') + ' MB)</div>' : ''),
+        action + '<a class="btn ghost sm" href="' + esc(u.url || (cfg.repo_url + '/releases')) + '" target="_blank" rel="noopener">' + ic('external', 13) + ' Releases</a>');
     } else {
       res = noticeHtml('info', '<b>Güncelsin!</b> En son sürümü kullanıyorsun (v' + esc(u.current) + ').' +
         (u.latest ? ' En son yayın: v' + esc(u.latest) + '.' : ''));
     }
   }
   return '<div class="set-h">' + ic('refresh', 20) + ' Güncellemeler</div>' +
-    '<p class="set-hint">RuzgarMC güncellemelerini GitHub Releases üzerinden kontrol eder. Deponu yayınladıktan sonra adresini buraya yazman yeterli.</p>' +
+    '<p class="set-hint">RuzgarMC yeni sürümleri GitHub Releases üzerinden bulur. Depo adresi boşsa varsayılan RuzgarMC deposu kullanılır; kendi çatalını yayınlıyorsan adresini buraya yazabilirsin.</p>' +
     '<div class="set-card">' +
       setRow('Yüklü sürüm', 'Şu anda çalışan başlatıcı sürümü', '<span class="badge accent">v' + esc(S.boot.version) + '</span>') +
-      setRow('GitHub deposu', 'Depo adresi (ör. https://github.com/kullanici/ruzgarmc). Yeni bir sürüm etiketi (tag) yayınladığında güncelleme buradan kontrol edilir.',
+      setRow('GitHub deposu', 'Depo adresi (boş = varsayılan RuzgarMC deposu). Yeni bir sürüm etiketi (tag) yayınlandığında güncelleme buradan kontrol edilir.',
         '<div class="inline-form"><input class="input" id="setRepoInput" value="' + esc(cfg.repo_url || '') + '" placeholder="https://github.com/kullanici/ruzgarmc" autocomplete="off" spellcheck="false">' +
         '<button class="btn soft" data-action="save-repo">' + ic('check', 15) + ' Kaydet</button>' +
         '<button class="btn primary" data-action="update-check">' + ic('refresh', 15) + ' Kontrol et</button></div>', true) +

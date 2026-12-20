@@ -395,6 +395,10 @@ function handleAction(action, el, ev) {
     case 'update-check':
       doSaveRepo(false).then((ok) => { if (ok) doUpdateCheck(); });
       return;
+    case 'update-start': startUpdateDownload(ds.asset || null); return;
+    case 'update-install': installUpdateNow().then((r) => { if (r && r.ok) closeModal(); }); return;
+    case 'update-later': S.updateBannerClosed = true; updateBannerHide(); return;
+    case 'update-open': api('/api/update/open', { body: {} }).catch((e) => toast(e.message, 'error')); return;
     case 'set-ram': {
       const ram = ds.ram;
       saveConfig({ ram }, 'Bellek ' + ram + ' olarak ayarlandı.').then((ok) => { if (ok) updateSettingsContent(); });

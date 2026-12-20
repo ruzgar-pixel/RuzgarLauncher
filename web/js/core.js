@@ -167,6 +167,7 @@ const S = {
   createForm: null, editForm: null,
   settingsSection: 'general',
   updateInfo: null, updateLoading: false,
+  updateJobId: null, updateBannerClosed: false,
   storage: null, storageLoading: false,
   suggestions: null, suggestionsKey: '', suggestionsLoading: false,
   confirmCb: null,
@@ -297,7 +298,9 @@ async function boot() {
   }
   const cfg = S.boot.config;
   const start = ['home', 'mods', 'servers', 'versions', 'downloads'].includes(cfg.start_view) ? cfg.start_view : 'home';
+  try { const uj = localStorage.getItem('rmc_update_job'); if (uj) S.updateJobId = uj; } catch (e) { /* yoksay */ }
   setView(start, true);
+  setTimeout(() => { checkForUpdates(false); }, 1000);
   pollJobs();
   setInterval(pollJobs, 900);
   const logTick = setInterval(() => {
@@ -726,10 +729,103 @@ async function loadUpdateCheck(force = false) {
   if (S.updateInfo && !force) return;
   S.updateLoading = true;
   if (S.modalKind === 'settings' && S.settingsSection === 'updates') updateSettingsContent();
-  try { S.updateInfo = await api('/api/update-check'); }
-  catch (e) { S.updateInfo = { configured: false, message: e.message }; }
+  try { S.updateInfo = await api('/api/update-check' + (force ? '?force=1' : '')); }
+  catch (e) { S.updateInfo = { configured: false, update_available: false, message: e.message }; }
   S.updateLoading = false;
   if (S.modalKind === 'settings' && S.settingsSection === 'updates') updateSettingsContent();
+  renderUpdateBanner();
+}
+
+/* ------------------------------------------------- güncelleme bildirimi */
+function updateBannerHide() {
+  const b = document.getElementById('updateBanner');
+  if (b) { b.classList.add('hidden'); b.innerHTML = ''; }
+}
+function updateJobActive() {
+  return S.updateJobId ? S.jobs.find((j) => j.id === S.updateJobId && ['queued', 'running'].includes(j.status)) : null;
+}
+function renderUpdateBanner() {
+  const host = document.getElementById('updateBanner');
+  if (!host) return;
+  const cfg = (S.boot && S.boot.config) || {};
+  const u = S.updateInfo;
+  if (!u || !u.update_available || S.updateBannerClosed || cfg.auto_update === false) { updateBannerHide(); return; }
+  const inst = u.installer;
+  const sizeTxt = inst && inst.size ? ' (' + (inst.size / 1048576).toFixed(1).replace('.', ',') + ' MB)' : '';
+  const job = S.updateJobId ? S.jobs.find((j) => j.id === S.updateJobId) : null;
+  const active = updateJobActive();
+  let action;
+  if (active) {
+    const pct = job && job.total_bytes ? Math.min(100, Math.round((job.done_bytes / job.total_bytes) * 100)) : null;
+    action = '<span class="ub-progress"><span class="spinner"></span> İndiriliyor' + (pct != null ? ' %' + pct : '') + '...</span>';
+  } else if (job && job.status === 'done') {
+    action = '<button class="btn primary sm" data-action="update-install">' + ic('refresh', 14) + ' Kur ve yeniden başlat</button>';
+  } else {
+    action = '<button class="btn primary sm" data-action="update-start">' + ic('download', 14) + ' Güncelle' + esc(sizeTxt) + '</button>';
+  }
+  host.innerHTML =
+    '<span class="ub-ic">' + ic('sparkles', 17) + '</span>' +
+    '<div class="ub-text"><b>RuzgarMC v' + esc(u.latest) + ' yayında!</b>' +
+      '<span>Şu anki sürüm: v' + esc(u.current) + '. Tek tuşla indirip kurabilirsin.</span></div>' +
+    '<div class="ub-actions">' + action +
+      '<button class="btn ghost sm" data-action="update-open" title="Sürüm notları">' + ic('external', 13) + '</button>' +
+      '<button class="btn ghost sm" data-action="update-later" title="Şimdi değil">' + ic('x', 14) + '</button>' +
+    '</div>';
+  host.classList.remove('hidden');
+}
+async function checkForUpdates(force = false) {
+  const cfg = (S.boot && S.boot.config) || {};
+  if (!force && cfg.auto_update === false) return null;
+  try {
+    const u = await api('/api/update-check' + (force ? '?force=1' : ''));
+    S.updateInfo = u;
+    renderUpdateBanner();
+    if (S.modalKind === 'settings' && S.settingsSection === 'updates') updateSettingsContent();
+    return u;
+  } catch (e) { return null; }
+}
+async function startUpdateDownload(asset) {
+  if (updateJobActive()) return;
+  try {
+    const d = await api('/api/update/download', { body: { asset: asset || null } });
+    S.updateJobId = d.job_id;
+    try { localStorage.setItem('rmc_update_job', d.job_id); } catch (e) { /* yoksay */ }
+    // İlk poll gelene kadar ilerleme çubuğu hemen görünsün
+    S.jobs = S.jobs.filter((j) => j.id !== d.job_id);
+    S.jobs.unshift({ id: d.job_id, kind: 'update', title: 'Güncelleme indiriliyor', status: 'queued', phase: 'prepare', message: 'Başlatılıyor...', total_bytes: 0, done_bytes: 0 });
+    S.jobPrev[d.job_id] = { status: 'queued', phase: 'prepare', started: false };
+    S.knownJobs.add(d.job_id);
+    toast('Güncelleme indiriliyor, birazdan hazır olacak...', 'info', 2800);
+    renderUpdateBanner();
+    pollJobs();
+  } catch (e) { toast(e.message, 'error', 5200); }
+}
+async function installUpdateNow() {
+  try {
+    const res = await api('/api/update/install', { body: {} });
+    toast(res.message || 'Kurulum başlatılıyor...', 'success', 5200);
+    return res;
+  } catch (e) { toast(e.message, 'error', 5600); return null; }
+}
+function handleUpdateJobFinished(j) {
+  renderUpdateBanner();
+  if (j.status === 'done') {
+    notify('Güncelleme indirildi' + (S.updateInfo && S.updateInfo.latest ? ': v' + S.updateInfo.latest : '') + '. Şimdi kurulsun mu?', 'success', 5200);
+    openConfirm({
+      title: 'Güncelleme hazır',
+      html: '<b>RuzgarMC' + (S.updateInfo && S.updateInfo.latest ? ' v' + esc(S.updateInfo.latest) : '') + '</b> indirildi. Şimdi kurulsun mu? Kurulum başlayınca uygulama kapanır ve yeni sürüm açılır; örneklerin, modların ve ayarların korunur.',
+      okText: 'Şimdi kur (yeniden başlat)',
+      cancelText: 'Sonra',
+      onOk: async () => {
+        const r = await installUpdateNow();
+        return !!(r && r.ok);
+      },
+    });
+  } else if (j.status === 'error') {
+    toast('Güncelleme indirilemedi: ' + (j.error || j.message || 'bilinmeyen hata'), 'error', 6400);
+  } else if (j.status === 'cancelled') {
+    notify('Güncelleme indirmesi iptal edildi.', 'info');
+  }
 }
 
 /* --------------------------------------------------------- görünüm geçişi */
@@ -872,6 +968,7 @@ function processJobs(jobs) {
       }
       if (j.kind === 'download') { needVersions = true; needBoot = true; }
       if (j.kind === 'launch') needBoot = true;
+      if (j.kind === 'update') handleUpdateJobFinished(j);
       if (j.kind === 'server') {
         needBoot = true; needServersRefresh = true;
         setTimeout(pollServerStatus, 200);

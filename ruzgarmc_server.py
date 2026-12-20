@@ -19,6 +19,7 @@ import sys
 import threading
 import time
 import traceback
+import webbrowser
 import zipfile
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,6 +32,7 @@ import ruzgarmc_engine as engine
 import ruzgarmc_mods as mods
 
 VERSION = engine.VERSION
+UPDATE_REPO_FALLBACK = "https://github.com/ruzgar-pixel/RuzgarLauncher"
 
 
 def resource_dir():
@@ -60,6 +62,7 @@ DEFAULT_CONFIG = {
     "instances": [],
     "selected_instance": None,
     "repo_url": "",
+    "auto_update": True,
 }
 THEMES = ("cyan", "purple", "pink", "green", "orange")
 RAM_VALUES = ("1G", "2G", "3G", "4G", "6G", "8G", "12G", "16G")
@@ -303,6 +306,7 @@ class App:
         self.jobs = {}
         self.jobs_order = []
         self.jobs_lock = threading.RLock()
+        self._update_cache = (0.0, None)
         self.processes = {}
         self._loader_cache = {}
         self._storage_cache = (0.0, None)
@@ -433,6 +437,7 @@ class App:
             "notifications": bool(c.get("notifications", True)),
             "ai_suggestions": bool(c.get("ai_suggestions", True)),
             "skin_auto": bool(c.get("skin_auto", True)),
+            "auto_update": bool(c.get("auto_update", True)),
             "repo_url": c.get("repo_url") or "",
             "selected_instance": c.get("selected_instance"),
         }
@@ -469,6 +474,8 @@ class App:
                 c["ai_suggestions"] = bool(patch["ai_suggestions"])
             if "skin_auto" in patch:
                 c["skin_auto"] = bool(patch["skin_auto"])
+            if "auto_update" in patch:
+                c["auto_update"] = bool(patch["auto_update"])
             if "download_workers" in patch:
                 try:
                     w = int(patch["download_workers"])
@@ -2287,41 +2294,203 @@ class App:
         return {"file": None, "lines": []}
 
     # ------------------------------------------------------ update check
-    def update_check(self):
-        repo_url = (self.config.get("repo_url") or "").strip()
-        if not repo_url:
-            return {"configured": False, "current": VERSION,
-                    "message": "GitHub deposu ayarlı değil. README'deki adımları izleyerek depo adresini girebilirsin."}
+    def _update_repo(self):
+        repo_url = (self.config.get("repo_url") or "").strip() or UPDATE_REPO_FALLBACK
         m = re.search(r"github\.com[/:]([^/]+)/([^/#?]+)", repo_url)
         if not m:
-            return {"configured": False, "current": VERSION,
-                    "message": "Depo adresi github.com/kullanici/repo biçiminde olmalı."}
-        owner, repo = m.group(1), m.group(2).removesuffix(".git")
+            return None, repo_url
+        return "%s/%s" % (m.group(1), m.group(2).removesuffix(".git")), repo_url
+
+    def update_check(self, force=False):
+        now = time.time()
+        cached = self._update_cache[1]
+        if not force and cached and now - self._update_cache[0] < 600:
+            return cached
+        repo, repo_url = self._update_repo()
+        if not repo:
+            return {"configured": False, "current": VERSION, "update_available": False,
+                    "message": "GitHub deposu ayarlı değil. Ayarlar → Güncellemeler bölümünden depo adresini gir."}
         try:
-            req = Request("https://api.github.com/repos/%s/%s/releases/latest" % (owner, repo),
+            req = Request("https://api.github.com/repos/%s/releases/latest" % repo,
                           headers={"User-Agent": engine.USER_AGENT, "Accept": "application/vnd.github+json"})
             with urlopen(req, timeout=15) as r:
                 data = json.load(r)
-            tag = str(data.get("tag_name") or "").lstrip("v")
-            html_url = data.get("html_url") or repo_url
-
-            def ver(v):
-                nums = [int(x) for x in re.findall(r"\d+", v)[:3]]
-                return tuple(nums + [0] * (3 - len(nums)))
-            newer = bool(tag) and ver(tag) > ver(VERSION)
-            return {
-                "configured": True,
-                "current": VERSION,
-                "latest": tag or None,
-                "update_available": newer,
-                "url": html_url,
-                "name": data.get("name") or tag,
-                "published_at": data.get("published_at"),
-                "message": ("Yeni sürüm mevcut: v%s" % tag) if newer else "Güncelsin! En son sürümü kullanıyorsun.",
-            }
         except Exception as e:  # noqa: BLE001
-            return {"configured": True, "current": VERSION, "error": str(e),
-                    "message": "Güncelleme kontrol edilemedi: %s" % e, "url": repo_url}
+            out = {"configured": True, "current": VERSION, "update_available": False,
+                   "error": str(e), "url": repo_url.rstrip("/") + "/releases",
+                   "message": "Güncelleme kontrol edilemedi: %s" % e}
+            self._update_cache = (now - 540, out)  # hataları kısa süre önbelleğe al
+            return out
+
+        tag = str(data.get("tag_name") or "").lstrip("v")
+        html_url = data.get("html_url") or (repo_url.rstrip("/") + "/releases")
+
+        def ver(v):
+            nums = [int(x) for x in re.findall(r"\d+", v)[:3]]
+            return tuple(nums + [0] * (3 - len(nums)))
+
+        newer = bool(tag) and ver(tag) > ver(VERSION)
+        assets = []
+        for a in data.get("assets") or []:
+            name = str(a.get("name") or "").strip()
+            url = str(a.get("browser_download_url") or "").strip()
+            if not name or not url:
+                continue
+            assets.append({
+                "name": name,
+                "size": int(a.get("size") or 0),
+                "url": url,
+                "content_type": a.get("content_type") or "",
+            })
+
+        def pick(pattern):
+            for a in assets:
+                if re.match(pattern, a["name"], re.I):
+                    return a
+            return None
+
+        out = {
+            "configured": True,
+            "current": VERSION,
+            "latest": tag or None,
+            "update_available": newer,
+            "url": html_url,
+            "name": data.get("name") or tag,
+            "notes": data.get("body") or "",
+            "published_at": data.get("published_at"),
+            "assets": assets,
+            "installer": pick(r"^RuzgarMC-Setup-.*\.exe$"),
+            "portable": pick(r"^RuzgarMC-Portable-.*\.zip$"),
+            "can_auto_install": bool(engine.IS_WIN and pick(r"^RuzgarMC-Setup-.*\.exe$")),
+            "message": ("Yeni sürüm mevcut: v%s" % tag) if newer else "Güncelsin! En son sürümü kullanıyorsun.",
+        }
+        self._update_cache = (now, out)
+        return out
+
+    def _run_update_download(self, job, asset):
+        prog = JobProgress(job)
+        updates = self.core.game_dir / "updates"
+        updates.mkdir(parents=True, exist_ok=True)
+        name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(asset.get("name") or "")).strip(".-")
+        name = name or "RuzgarMC-guncelleme"
+        tmp = updates / (name + ".part")
+        dest = updates / name
+        total = int(asset.get("size") or 0)
+        try:
+            job.status = "running"
+            job.started = time.time()
+            job.message = "İndiriliyor: %s" % name
+            job.log("Güncelleme indiriliyor: %s" % name)
+            prog.add_files(1, total)
+            req = Request(str(asset.get("url") or ""),
+                          headers={"User-Agent": engine.USER_AGENT,
+                                   "Accept": "application/octet-stream"})
+            with urlopen(req, timeout=30) as r, open(tmp, "wb") as f:
+                length = int(r.headers.get("Content-Length") or 0)
+                if length and not total:
+                    prog.add_files(0, length)
+                while True:
+                    prog.check()
+                    chunk = r.read(128 * 1024)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    prog.add_bytes(len(chunk))
+            size = tmp.stat().st_size
+            if total and size != total:
+                raise RuntimeError("İndirilen dosya eksik görünüyor (%d / %d bayt)." % (size, total))
+            tmp.replace(dest)
+            job.result = {"path": str(dest), "name": name, "size": size,
+                          "kind": "installer" if name.lower().endswith(".exe") else "portable",
+                          "version": asset.get("version")}
+            job.finish("done", "Güncelleme indirildi")
+            job.log("Güncelleme indirildi: %s" % dest)
+        except engine.Cancelled:
+            job.finish("cancelled", "Güncelleme indirmesi iptal edildi")
+        except Exception as e:  # noqa: BLE001
+            job.error = str(e)
+            job.log("HATA: %s" % e)
+            job.finish("error", "Güncelleme indirilemedi")
+        finally:
+            try:
+                if tmp.exists():
+                    tmp.unlink()
+            except OSError:
+                pass
+
+    def start_update_download(self, asset_name=None):
+        info = self.update_check()
+        if info.get("error"):
+            raise ApiError("Güncelleme bilgisi alınamadı: %s" % info["error"], 502)
+        asset = None
+        if asset_name:
+            asset = next((a for a in info.get("assets") or [] if a.get("name") == asset_name), None)
+        if not asset:
+            asset = info.get("installer") or info.get("portable")
+        if not asset:
+            raise ApiError("Bu sürüm için indirilebilir Windows paketi bulunamadı.")
+        url = str(asset.get("url") or "")
+        name = str(asset.get("name") or "")
+        if not (url.startswith("https://github.com/") and "/releases/download/" in url):
+            raise ApiError("Geçersiz güncelleme adresi.")
+        if not re.match(r"^RuzgarMC-[A-Za-z0-9._-]+\.(exe|zip)$", name, re.I):
+            raise ApiError("Geçersiz güncelleme dosyası.")
+        job = self.new_job("update", "Güncelleme indiriliyor")
+        threading.Thread(target=self._run_update_download,
+                         args=(job, dict(asset, version=info.get("latest"))), daemon=True).start()
+        return job
+
+    def install_update(self, path=None):
+        updates = (self.core.game_dir / "updates").resolve()
+        target = None
+        if path:
+            try:
+                p = Path(str(path)).expanduser().resolve()
+                if updates == p.parent and p.suffix.lower() == ".exe" and p.name.lower().startswith("ruzgarmc-setup"):
+                    target = p
+            except OSError:
+                target = None
+        if target is None and updates.is_dir():
+            cands = [p for p in updates.glob("RuzgarMC-Setup-*.exe") if p.is_file()]
+            if cands:
+                target = max(cands, key=lambda p: p.stat().st_mtime)
+        if target is None or not target.is_file():
+            raise ApiError("Güncelleme dosyası bulunamadı. Önce güncellemeyi indir.")
+        if not engine.IS_WIN:
+            u = self.update_check()
+            try:
+                webbrowser.open(u.get("url") or (UPDATE_REPO_FALLBACK + "/releases"))
+            except Exception:  # noqa: BLE001
+                pass
+            return {"ok": False, "opened": True,
+                    "message": "Otomatik kurulum yalnızca Windows'ta destekleniyor. Sürüm sayfası açıldı."}
+        script = updates / "install_update.cmd"
+        script.write_text(
+            "@echo off\r\n"
+            "ping -n 3 127.0.0.1 >nul\r\n"
+            'start "" "%s" /SILENT /CLOSEAPPLICATIONS /NORESTART\r\n' % str(target),
+            encoding="utf-8")
+        flags = 0
+        if engine.IS_WIN:
+            flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        try:
+            subprocess.Popen(["cmd.exe", "/c", str(script)], cwd=str(updates),
+                             creationflags=flags, close_fds=True)
+        except OSError as e:
+            raise ApiError("Kurulum başlatılamadı: %s" % e, 500)
+        if self.quit_callback:
+            threading.Timer(1.5, self.quit_callback).start()
+        return {"ok": True, "installer": target.name, "quitting": True,
+                "message": "Kurulum başlatılıyor; RuzgarMC kapanacak."}
+
+    def open_update_page(self):
+        u = self.update_check()
+        url = u.get("url") or (UPDATE_REPO_FALLBACK + "/releases")
+        try:
+            webbrowser.open(url)
+        except Exception as e:  # noqa: BLE001
+            raise ApiError("Sürüm sayfası açılamadı: %s" % e, 500)
+        return {"ok": True, "url": url}
 
 
 # --------------------------------------------------------------- Handler
@@ -2724,7 +2893,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(app.storage_info(force=True))
             return
         if path == "/api/update-check":
-            self._json(app.update_check())
+            self._json(app.update_check(force=(q("force", "0") or "0") == "1"))
             return
         raise ApiError("Bulunamadı", 404)
 
@@ -2882,6 +3051,16 @@ class Handler(BaseHTTPRequestHandler):
             except mods.ModError as e:
                 raise ApiError(str(e))
             self._json({"job_id": job.id, "kind": job.kind})
+            return
+        if path == "/api/update/download":
+            job = app.start_update_download(body.get("asset"))
+            self._json({"job_id": job.id, "kind": job.kind})
+            return
+        if path == "/api/update/install":
+            self._json(app.install_update(body.get("path")))
+            return
+        if path == "/api/update/open":
+            self._json(app.open_update_page())
             return
         if path == "/api/skin/remove":
             self._json(app.remove_skin())

@@ -867,3 +867,24 @@ body[data-theme] .dot { flex: none; }
   .shot-drop .btn { margin-left: 55px; }
   .skin-stage { width: 100%; }
 }
+
+/* ------------------------------------------------- guncelleme bildirimi */
+.update-banner {
+  flex: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 22px; border-bottom: 1px solid rgba(var(--accent-rgb), 0.35);
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.16), rgba(124, 58, 237, 0.16) 55%, rgba(var(--accent-rgb), 0.1));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  animation: ubSlide .32s ease-out;
+}
+@keyframes ubSlide { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.update-banner .ub-ic {
+  width: 34px; height: 34px; flex: none; border-radius: 11px; display: grid; place-items: center;
+  background: rgba(var(--accent-rgb), 0.18); color: var(--accent);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+}
+.update-banner .ub-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 200px; }
+.update-banner .ub-text b { font-size: 13.5px; color: var(--text); }
+.update-banner .ub-text span { font-size: 12px; color: var(--muted); }
+.update-banner .ub-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.update-banner .ub-progress { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--accent); font-weight: 600; }
+
