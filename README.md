@@ -2,9 +2,9 @@
 
 Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft başlatıcısı. Koyu mor / neon cam arayüzü, tek tıkla oyun başlatma, **tüm Minecraft sürümlerinde mod kurulumu** (Fabric, Forge, Quilt, NeoForge — Modrinth üzerinden), **otomatik Java indirme**, Windows ve macOS (Apple Silicon / Intel) için masaüstü paketleri, Android için Fold Craft Launcher tabanlı beta APK ve iPhone / iPad için Amethyst tabanlı beta IPA.
 
-> Windows için hazır **kurulum dosyası** (`RuzgarMC-Setup-2.1.0.exe`) Python istemez. Kaynak koddan çalıştırmak için tek gereksinim Python 3'tür (ekstra paket gerekmez). Java, oyun dosyaları, kütüphaneler ve varlıklar ilk başlatmada bu bilgisayara otomatik indirilir.
+> Windows için hazır **kurulum dosyası** (`RuzgarMC-Setup-2.2.0.exe`) Python istemez. Kaynak koddan çalıştırmak için tek gereksinim Python 3'tür (ekstra paket gerekmez). Java, oyun dosyaları, kütüphaneler ve varlıklar ilk başlatmada bu bilgisayara otomatik indirilir.
 >
-> **macOS (beta):** `RuzgarMC-macOS-arm64-2.1.0.zip` (Apple Silicon) ve `RuzgarMC-macOS-x86_64-2.1.0.zip` (Intel) — imzasız `.app` paketleri. Ayrıntılar: [macOS (beta)](#macos-beta).
+> **macOS (beta):** `RuzgarMC-macOS-arm64-2.2.0.zip` (Apple Silicon) ve `RuzgarMC-macOS-x86_64-2.2.0.zip` (Intel) — imzasız `.app` paketleri. Ayrıntılar: [macOS (beta)](#macos-beta).
 >
 > **Android (beta):** Telefon ve tabletler için `RuzgarMC-Android-2.0.0-arm64.apk` (165 MB) — Android 8.0+, arm64-v8a. Ayrıntılar: [Android (beta)](#android-beta).
 >
@@ -27,7 +27,7 @@ Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft b
 - **Sunucular** — Sık girdiğin uzak sunucuları kaydet, düzenle, sil; ana sayfadaki hızlı bağlantı alanından veya Sunucular sayfasından tek tıkla katıl (modern sürümlerde Quick Play, eski sürümlerde `--server`). Aynı sayfada kendi yerel sunucularını oluşturup yönetebilirsin (aşağıya bak).
 - **İndirmeler** — Aktif işler, hız, kalan dosya sayısı, iptal ve ayrıntılı günlük. Kaldığı yerden devam eden (resume) ve SHA-1 doğrulamalı indirme.
 - **Ayarlar** — Genel, Görünüm, Hesap (çevrimdışı nick + karakter skini), Güncellemeler (GitHub Releases kontrolü), Oyun (RAM, çözünürlük, Java), Ağ (eşzamanlı indirme ve internet isteyen özelliklerin listesi), **Depolama** (önbellek / natives / günlük temizliği, önbellek sınırı), Gizlilik, Yapay Zekâ (akıllı öneriler), Hakkında.
-- **Güncelleme kontrolü** — GitHub deposu adresini girdikten sonra yeni sürüm etiketlerini (release) kontrol eder.
+- **Uygulama içi güncelleme** — Açılışta GitHub Releases üzerinden en son sürüm kontrol edilir; yeni sürüm varsa üstte **"RuzgarMC vX.Y.Z yayında!"** bildirimi çıkar. **Güncelle** ile kurulum dosyası indirilir, **Şimdi kur (yeniden başlat)** ile RuzgarMC kapanır, kurulum sessizce çalışır ve yeni sürüm otomatik açılır. Bildirim Ayarlar → Genel'den kapatılabilir; elle kontrol ve paket boyutlarıyla birlikte güncelleme düğmesi Ayarlar → Güncellemeler'dedir.
 - **Bağımlılıksız** — Yalnızca Python standart kütüphanesi + HTML/CSS/JS. `pip install` yok, derleme adımı yok.
 - **Android (beta)** — [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher) tabanlı, RuzgarMC adı / simgesi / mor temasıyla yeniden markalanmış ayrı APK (`RuzgarMC-Android-2.0.0-arm64.apk`). Sürüm yönetimi, Java çalışma zamanları, mod kurulumu ve oyunu başlatma FCL çekirdeğinden gelir; PC sürümündeki Python arayüzü Android'de yoktur.
 - **iOS (beta)** — [Angel Aura Amethyst](https://github.com/AngelAuraMC/Amethyst-iOS) (Amethyst-iOS) tabanlı, RuzgarMC adı / simgesiyle yeniden markalanmış imzasız IPA (`com.ruzgarpixel.ruzgarmc-2.0.0-ios.ipa` ve TrollStore için `-trollstore.tipa`). iPhone / iPad'de Java Edition'ı çalıştırır; App Store'dan kurulamaz, yan yükleme (TrollStore / AltStore / SideStore / StikDebug) ve JIT gerektirir. PC sürümündeki Python arayüzü iOS'ta yoktur.
@@ -38,9 +38,9 @@ Kendi sunucun, bilgisayarın ve telefonun için tasarlanmış modern Minecraft b
 
 ### Windows
 
-**Hazır kurulum (önerilen):** GitHub **Releases** sayfasından `RuzgarMC-Setup-2.1.0.exe` dosyasını indir, çift tıkla, **Kur** de. Kurulum Python gerektirmez; masaüstü ve başlat menüsü kısayolu oluşturur, sonunda launcher'ı açar. Kaldırma: **Ayarlar → Uygulamalar → RuzgarMC → Kaldır**. Oyun dosyaların ve modların (`%APPDATA%\.ruzgarmc`) kaldırmada silinmez.
+**Hazır kurulum (önerilen):** GitHub **Releases** sayfasından `RuzgarMC-Setup-2.2.0.exe` dosyasını indir, çift tıkla, **Kur** de. Kurulum Python gerektirmez; masaüstü ve başlat menüsü kısayolu oluşturur, sonunda launcher'ı açar. Kaldırma: **Ayarlar → Uygulamalar → RuzgarMC → Kaldır**. Oyun dosyaların ve modların (`%APPDATA%\.ruzgarmc`) kaldırmada silinmez.
 
-**Taşınabilir sürüm:** `RuzgarMC-Portable-2.1.0.zip` dosyasını indir, bir klasöre çıkar, içindeki `RuzgarMC.exe` dosyasına çift tıkla. Kurulum ve Python gerekmez.
+**Taşınabilir sürüm:** `RuzgarMC-Portable-2.2.0.zip` dosyasını indir, bir klasöre çıkar, içindeki `RuzgarMC.exe` dosyasına çift tıkla. Kurulum ve Python gerekmez.
 
 **Kaynak koddan çalıştırma:** Bu klasördeki **`RuzgarMC.bat`** dosyasına çift tıkla. Python kurulu değilse betik sana **winget ile tek tuşla kurulum** önerir (veya python.org indirme sayfasını açar). Kurulumdan sonra `RuzgarMC.bat` dosyasına tekrar çift tıkla.
 
@@ -54,7 +54,7 @@ python ruzgarmc.py
 
 ### macOS (beta)
 
-**Hazır paket:** Releases sayfasından mimarine uygun ZIP'i indir: Apple Silicon (M1/M2/M3/M4…) için `RuzgarMC-macOS-arm64-2.1.0.zip`, Intel için `RuzgarMC-macOS-x86_64-2.1.0.zip`. ZIP'i çıkar, içindeki `RuzgarMC.app` uygulamasını `Applications` klasörüne sürükle. Paket Python, Java veya ek bir araç istemez; `web/` arayüzü uygulamanın içine gömülüdür. macOS 11 (Big Sur) veya üzeri gerekir.
+**Hazır paket:** Releases sayfasından mimarine uygun ZIP'i indir: Apple Silicon (M1/M2/M3/M4…) için `RuzgarMC-macOS-arm64-2.2.0.zip`, Intel için `RuzgarMC-macOS-x86_64-2.2.0.zip`. ZIP'i çıkar, içindeki `RuzgarMC.app` uygulamasını `Applications` klasörüne sürükle. Paket Python, Java veya ek bir araç istemez; `web/` arayüzü uygulamanın içine gömülüdür. macOS 11 (Big Sur) veya üzeri gerekir.
 
 Paket **imzasız** (ad-hoc) olduğu için ilk açılışta macOS "geliştirici doğrulanamadı" uyarısı verebilir. `RuzgarMC.app`'e sağ tık → **Aç** → **Aç** de ya da Terminal'de `xattr -dr com.apple.quarantine /Applications/RuzgarMC.app` çalıştır. Başlatıcı sistemdeki Chrome, Edge, Chromium veya Brave tarayıcılarından birini çerçevesiz uygulama penceresi olarak açar; hiçbiri yoksa varsayılan tarayıcıda sekme açar. Oyun klasörü `~/.ruzgarmc` altında tutulur.
 
@@ -222,7 +222,7 @@ git tag v2.0.0
 git push origin v2.0.0
 ```
 
-`v` ile başlayan bir etiket gönderdiğinde **`.github/workflows/release.yml`** otomatik çalışır (Windows runner): `RuzgarMC.exe` (PyInstaller) → `RuzgarMC-Setup-<sürüm>.exe` (Inno Setup) ve `RuzgarMC-Portable-<sürüm>.zip` üretilip GitHub Releases sayfasına yükler. Aynı etiket **`.github/workflows/macos.yml`** akışını da tetikler: `macos-15` ve `macos-15-intel` runner'larında sırasıyla `RuzgarMC-macOS-arm64-<sürüm>.zip` ve `RuzgarMC-macOS-x86_64-<sürüm>.zip` (imzasız `RuzgarMC.app`) üretilip Releases'e eklenir. Yeni sürümler için sürüm numarasını (`ruzgarmc_engine.py` içindeki `VERSION`) güncelleyip yeni etiket gönder: `v2.0.1`, `v2.1.0` …
+`v` ile başlayan bir etiket gönderdiğinde **`.github/workflows/release.yml`** otomatik çalışır (Windows runner): `RuzgarMC.exe` (PyInstaller) → `RuzgarMC-Setup-<sürüm>.exe` (Inno Setup) ve `RuzgarMC-Portable-<sürüm>.zip` üretilip GitHub Releases sayfasına yükler. Aynı etiket **`.github/workflows/macos.yml`** akışını da tetikler: `macos-15` ve `macos-15-intel` runner'larında sırasıyla `RuzgarMC-macOS-arm64-<sürüm>.zip` ve `RuzgarMC-macOS-x86_64-<sürüm>.zip` (imzasız `RuzgarMC.app`) üretilip Releases'e eklenir. Yeni sürümler için sürüm numarasını (`ruzgarmc_engine.py` içindeki `VERSION`) güncelleyip yeni etiket gönder: `v2.0.1`, `v2.2.0` …
 
 Kurulum dosyasını kendi bilgisayarında üretmek için (Windows, Python + Inno Setup 6 kurulu olmalı):
 
@@ -230,10 +230,10 @@ Kurulum dosyasını kendi bilgisayarında üretmek için (Windows, Python + Inno
 python -m pip install pyinstaller pillow
 python installer\make_icon.py
 python -m PyInstaller --noconfirm RuzgarMC.spec
-"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=2.1.0 installer\RuzgarMC.iss
+"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=2.2.0 installer\RuzgarMC.iss
 ```
 
-Çıktılar `dist\` klasöründe olur: `RuzgarMC.exe`, `RuzgarMC-Setup-2.1.0.exe`.
+Çıktılar `dist\` klasöründe olur: `RuzgarMC.exe`, `RuzgarMC-Setup-2.2.0.exe`.
 
 ### 3) Uygulamaya depo adresini yaz
 
@@ -247,13 +247,13 @@ https://github.com/KULLANICI_ADIN/ruzgarmc
 
 ### PC'lere kurulum
 
-Başka bir bilgisayara kurmak için Releases sayfasından `RuzgarMC-Setup-2.1.0.exe` dosyasını indir ve çift tıkla. Python, Java veya ek bir şey kurmana gerek yoktur; kurulum bittikten sonra RuzgarMC açılır, gerekli Java ve oyun dosyalarını kendisi indirir. Kurulum yönetici yetkisi istemez (kullanıcı klasörüne kurulur); istersen kurulum sihirbazında "bu bilgisayardaki tüm kullanıcılar için" seçeneğini de açabilirsin.
+Başka bir bilgisayara kurmak için Releases sayfasından `RuzgarMC-Setup-2.2.0.exe` dosyasını indir ve çift tıkla. Python, Java veya ek bir şey kurmana gerek yoktur; kurulum bittikten sonra RuzgarMC açılır, gerekli Java ve oyun dosyalarını kendisi indirir. Kurulum yönetici yetkisi istemez (kullanıcı klasörüne kurulur); istersen kurulum sihirbazında "bu bilgisayardaki tüm kullanıcılar için" seçeneğini de açabilirsin.
 
 ### Tanıtım ve indirme sitesi (GitHub Pages + Google)
 
 `docs/` klasöründe bağımsız (derleme gerektirmeyen) bir **tanıtım ve indirme sitesi** hazır: koyu mor / neon cam tasarım, gerçek launcher ekran görüntüleri ve büyütme (lightbox), özellik kartları, Windows kurulum / taşınabilir, macOS (arm64 / x86_64), Android APK ve iOS (IPA / TrollStore TIPA) indirme kartları, 3 adımlık kurulum, SSS, mobil uyumlu menü, SEO etiketleri (description, canonical, Open Graph, Twitter kartı, JSON-LD `SoftwareApplication`), `sitemap.xml`, `robots.txt` ve `404.html`. Tüm indirme düğmeleri **GitHub Releases** üzerindeki dosyalara doğrudan bağlanır.
 
-> RuzgarMC'nin PC sürümü bir **masaüstü uygulamasıdır**; web sitesi (GitHub Pages vb.) üzerinden tarayıcıda çalıştırılamaz. Çünkü launcher bilgisayarında yerel bir Python sunucusu çalıştırır, dosya sistemine erişir, Java ve Minecraft süreçlerini başlatır; tarayıcı sayfası bunları yapamaz. Site yalnızca tanıtım ve indirme sayfasıdır; kullanıcılar Windows için `RuzgarMC-Setup-2.1.0.exe` (veya taşınabilir ZIP), macOS için `RuzgarMC-macOS-arm64-2.0.0.zip` / `RuzgarMC-macOS-x86_64-2.0.0.zip`, Android için `RuzgarMC-Android-2.0.0-arm64.apk`, iPhone / iPad için ise `RuzgarMC-iOS-2.0.0.ipa` ya da `RuzgarMC-iOS-2.0.0-trollstore.tipa` dosyasını indirir. Android APK'sı FCL, iOS IPA'sı Amethyst tabanlı ayrı uygulamalardır.
+> RuzgarMC'nin PC sürümü bir **masaüstü uygulamasıdır**; web sitesi (GitHub Pages vb.) üzerinden tarayıcıda çalıştırılamaz. Çünkü launcher bilgisayarında yerel bir Python sunucusu çalıştırır, dosya sistemine erişir, Java ve Minecraft süreçlerini başlatır; tarayıcı sayfası bunları yapamaz. Site yalnızca tanıtım ve indirme sayfasıdır; kullanıcılar Windows için `RuzgarMC-Setup-2.2.0.exe` (veya taşınabilir ZIP), macOS için `RuzgarMC-macOS-arm64-2.0.0.zip` / `RuzgarMC-macOS-x86_64-2.0.0.zip`, Android için `RuzgarMC-Android-2.0.0-arm64.apk`, iPhone / iPad için ise `RuzgarMC-iOS-2.0.0.ipa` ya da `RuzgarMC-iOS-2.0.0-trollstore.tipa` dosyasını indirir. Android APK'sı FCL, iOS IPA'sı Amethyst tabanlı ayrı uygulamalardır.
 
 **1) Site bağlantılarını kendi GitHub hesabına göre ayarla.** `docs/` içindeki dosyalar önce yer tutucu (`KULLANICI_ADIN`, `kullaniciadin`) ve `v2.0.0` sürümüyle gelir. Tek komutla hepsini gerçek adreslere çevir:
 
@@ -262,7 +262,7 @@ python tools\configure_site.py KULLANICI_ADIN
 python tools\configure_site.py KULLANICI_ADIN --repo ruzgarmc
 ```
 
-Komut; `index.html`, `sitemap.xml` ve `robots.txt` içindeki GitHub / Releases / canonical / OG / JSON-LD bağlantılarını günceller, kalan yer tutucu olup olmadığını denetler. Yeni sürüm çıkınca (`2.1.0` gibi) aynı komutu tekrar çalıştırmak indirme bağlantılarını da yeni sürüme taşır (`--version 2.1.0` ile elle de verilebilir). Önizleme için: `python -m http.server 8000 --directory docs` → tarayıcıda `http://127.0.0.1:8000/`.
+Komut; `index.html`, `sitemap.xml` ve `robots.txt` içindeki GitHub / Releases / canonical / OG / JSON-LD bağlantılarını günceller, kalan yer tutucu olup olmadığını denetler. Yeni sürüm çıkınca (`2.2.0` gibi) aynı komutu tekrar çalıştırmak indirme bağlantılarını da yeni sürüme taşır (`--version 2.2.0` ile elle de verilebilir). Önizleme için: `python -m http.server 8000 --directory docs` → tarayıcıda `http://127.0.0.1:8000/`.
 
 **2) GitHub Pages'i aç.** Değişiklikleri GitHub'a gönderdikten sonra depoda **Settings → Pages → Build and deployment**: Source `Deploy from a branch`, Branch `main`, Folder `/docs` → **Save**. Birkaç dakika sonra site şu adreste yayında olur:
 
@@ -303,6 +303,8 @@ Aşağıdaki kombinasyonlar gerçek indirme + oyun başlatma ile test edilmişti
 - **iOS IPA'ları (beta)** — `ruzgar-pixel/RuzgarMC-iOS` çatalında `Natives/Info.plist` adı `RuzgarMC`, çalıştırılabilir dosya `RuzgarMC`, paket kimliği `com.ruzgarpixel.ruzgarmc`, URL şeması `ruzgarmc`, sürüm `2.0.0`, en düşük iOS 14.0 olarak yeniden markalandı; ikonlar (Light / Dark / Development / Monochrome / legacy PNG'ler), logo, tüm `.lproj` dizeleri ve `NOTICE` güncellendi. GitHub Actions `RuzgarMC iOS Build` akışı `macos-15` runner'ında (ldid, GNU make, Zulu JDK 8, Xcode 16.4 / iOS 18.5 SDK, JRE 8 / 17 / 21 / 25) başarıyla tamamlandı; Xcode 26 API'lerine bağımlı üç derleme uyumsuzluğu (`mach/mach.h`, `sharesBackground`, `_UISolariumEnabled`) giderildi. Üretilen `RuzgarMC-iOS-2.0.0.ipa` (188.921.327 bayt ≈ 180 MB) ve `RuzgarMC-iOS-2.0.0-trollstore.tipa` (188.921.591 bayt ≈ 180 MB) Releases'e yüklendi. Her iki paketin ZIP bütünlüğü (584 girdi), `Payload/RuzgarMC.app/Info.plist` alanları, `arm64` Mach-O çalıştırılabilir dosya, `Assets.car` + `AppIcon*.png`, `Localizable.strings` içinde `RuzgarMC` adı ve `java_runtimes/` (390 girdi) doğrulandı; IPA yan yükleme yetkileriyle (`get-task-allow`, `container-required`, `jb.pmap_cs.custom_trust`), TIPA ise TrollStore JIT yetkileriyle (`platform-application`, `no-sandbox`, `get-task-allow`) imzalandı. Paketler imzasız / ad-hoc olduğundan App Store'dan kurulamaz; TrollStore veya AltStore / SideStore + JIT gerekir. Fiziksel iPhone / iPad üzerinde kurulum ve oyun başlatma testi bu ortamda yapılamadı (iOS cihaz yok).
 - **Sürüm 2.1.0 (içerik yönetimi, sunucular, skin, ekran görüntüleri)** — Windows paketleri (`RuzgarMC-Setup-2.1.0.exe` 12.122.237 bayt ≈ 11,6 MB, `RuzgarMC-Portable-2.1.0.zip` 10.074.568 bayt ≈ 9,6 MB) ve macOS paketleri (`RuzgarMC-macOS-arm64-2.1.0.zip` 10.258.638 bayt ≈ 9,8 MB, `RuzgarMC-macOS-x86_64-2.1.0.zip` 10.457.252 bayt ≈ 10,0 MB) GitHub Actions ile derlenip Releases'e yüklendi. Taşınabilir paketteki `RuzgarMC.exe` `--no-window --port 8792` ile çalıştırılıp Edge ile açıldığında arayüz hatasız yüklendi; `/api/bootstrap` sürüm `2.1.0`, içerik türleri (`mod, modpack, resourcepack, shader, datapack, plugin`), sunucu yazılımları (`vanilla, paper, fabric`) ve `skin` alanını döndürdü, `servers.js` HTTP 200 ile geldi. Backend smoke testi 24/24, tarayıcı arayüz testleri 37/37 + 10/10 geçti; gerçek Modrinth üzerinden kaynak paketi kurulumu uçtan uca doğrulandı. Android ve iOS paketleri bu sürümde yeniden derlenmedi (2.0.0'da kaldı; masaüstüne özel bu özellikleri içermez). Paketlenmiş exe içinde oyun başlatma ve macOS paketlerinin gerçek cihazda açılması bu ortamda ayrıca test edilemedi (macOS cihaz yok).
 
+- **Sürüm 2.2.0 (uygulama içi güncelleme bildirimi)** — Windows paketleri (`RuzgarMC-Setup-2.2.0.exe` 12.130.253 bayt ≈ 11,6 MB, `RuzgarMC-Portable-2.2.0.zip` 10.082.254 bayt ≈ 9,6 MB) ve macOS paketleri (`RuzgarMC-macOS-arm64-2.2.0.zip` 10.265.252 bayt ≈ 9,8 MB, `RuzgarMC-macOS-x86_64-2.2.0.zip` 10.464.414 bayt ≈ 10,0 MB) GitHub Actions ile derlenip Releases'e yüklendi. Güncelleme arka ucu (`/api/update-check`, `/api/update/download`, `/api/update/install`, `/api/update/open`) sahte GitHub yanıtıyla test edildi: sürüm ayrıştırma, kurulum/taşınabilir paket seçimi, geçersiz dosya adı ve `http://` adresinin reddi, indirme işinin dosyayı `updates/` klasörüne kaydetmesi, `install_update.cmd` betiğinin oluşturulması ve kapanma zamanlayıcısı doğrulandı. Tarayıcıda (Edge/DevTools) sahte yeni sürümle üst bildirim, ilerleme, "Güncelleme hazır" onay penceresi, "Şimdi kur", Ayarlar → Güncellemeler düğmesi, otomatik güncelleme anahtarı ve "Sonra" ile kapatma 15/15 kontrol geçti; backend smoke testi 24/24 geçti. Gerçek indirme + sessiz kurulum + yeniden başlatma akışı bu ortamda gerçek bir kurulum üzerinde çalıştırılmadı; 2.0.0 / 2.1.0 kullanıcıları bu bildirimi görebilmek için 2.2.0'ı bir kez elle kurmalıdır.
+
 Quilt ve diğer Minecraft / yükleyici sürümleri de aynı mekanizmaları kullanır; ancak bu sürümde ayrıca tek tek başlatma testinden geçirilmemiştir.
 
 ---
@@ -322,7 +324,7 @@ Quilt ve diğer Minecraft / yükleyici sürümleri de aynı mekanizmaları kulla
 | Android: "Uygulama yüklenemedi" | APK yalnızca `arm64-v8a` (64-bit ARM) içindir. Telefon ayarlarından bu kaynağa bilinmeyen uygulama yükleme iznini ver; APK'nın indiği dosyanın `RuzgarMC-Android-2.0.0-arm64.apk` olduğundan emin ol. |
 | Android: oyun açılmıyor / siyah ekran | RuzgarMC Android'de oyun başlatma FCL tarafından yapılır; FCL ayarlarından renderer (GL4ES / VirGL / Zink / MobileGlues) ve cihaz sürücüsü seçeneklerini dene, FCL belgelerine ve günlüklere bak. |
 | macOS: "RuzgarMC doğrulanamadı" / hasarlı uyarısı | Paket imzasız (ad-hoc) olduğu için Gatekeeper engeller. `RuzgarMC.app`'e sağ tık → **Aç** → **Aç** de ya da Terminal'de `xattr -dr com.apple.quarantine /Applications/RuzgarMC.app` çalıştır. ZIP'i macOS'in kendi Arşiv Yardımcılığı / `ditto` ile çıkar. |
-| macOS: "Apple Silicon gerekiyor" / "Intel uyumlu değil" | Mimariye uygun paketi indirdiğinden emin ol: M serisi için `RuzgarMC-macOS-arm64-2.1.0.zip`, Intel için `RuzgarMC-macOS-x86_64-2.1.0.zip`. |
+| macOS: "Apple Silicon gerekiyor" / "Intel uyumlu değil" | Mimariye uygun paketi indirdiğinden emin ol: M serisi için `RuzgarMC-macOS-arm64-2.2.0.zip`, Intel için `RuzgarMC-macOS-x86_64-2.2.0.zip`. |
 | macOS: pencere açılmıyor | Chrome, Edge, Chromium veya Brave kurulu mu bak; yoksa varsayılan tarayıcıda sekme açılır. Terminal'den `./RuzgarMC.app/Contents/MacOS/RuzgarMC --debug` veya `python3 ruzgarmc.py --debug` ile hatayı gör. |
 | iOS: IPA kurulamıyor | App Store'dan veya Safari'den kurulamaz. TrollStore'da `.tipa` dosyasını Paylaş → TrollStore ile aç; AltStore / SideStore'da `.ipa` dosyasını içe aktar. Cihaz arm64 ve iOS / iPadOS 14.0+ olmalı. |
 | iOS: oyun açılmadan kapanıyor | JIT etkin değildir. TrollStore sürümünü (`-trollstore.tipa`) kullan ya da AltServer / SideStore / StikDebug ile JIT'i etkinleştir. Ayrıntılar: Amethyst wiki (JIT SSS). |
