@@ -37,10 +37,10 @@ const MB_TYPE_META = {
 };
 
 const MB_NOTES = {
-  mod: 'Kur dediğinde seçilen sürüm ve zorunlu bağımlılıkları örneğinin <span class="mono">mods/</span> klasörüne indirilir. Mevcut dünyaların etkilenmez; modu dilediğin zaman devre dışı bırakabilirsin.',
+  mod: 'Kur dediğinde seçilen sürüm ve zorunlu bağımlılıkları örneğinin <span class="mono">mods/</span> klasörüne (ya da hedef bir Fabric sunucusuysa sunucunun <span class="mono">mods/</span> klasörüne) indirilir. Mevcut dünyaların etkilenmez; modu dilediğin zaman devre dışı bırakabilirsin. Sunucu çalışırken kurarsan değişikliğin etkili olması için sunucuyu yeniden başlatman gerekir.',
   resourcepack: 'Kur dediğinde seçilen paket örneğinin <span class="mono">resourcepacks/</span> klasörüne indirilir. Oyun içinde <b>Seçenekler → Kaynak Paketleri</b> bölümünden etkinleştirilir. Bazı paketler ek mod (ör. Continuity, Entity Texture Features) isteyebilir.',
   shader: 'Kur dediğinde paket örneğinin <span class="mono">shaderpacks/</span> klasörüne indirilir. Oyun içinde <b>Iris</b> (Fabric/NeoForge) veya <b>OptiFine</b> shader ayarlarından etkinleştirilir; bu modlardan biri kurulu değilse shader çalışmaz.',
-  datapack: 'Kur dediğinde paket örneğinin <span class="mono">datapacks/</span> klasörüne indirilir ve oyuna başlarken mevcut dünyaların <span class="mono">datapacks/</span> klasörüne kopyalanır. Yeni bir dünyada oyun içinden <span class="mono">/datapack enable</span> ile etkinleştirebilirsin.',
+  datapack: 'Örnekte kuruluysa paket örneğinin <span class="mono">datapacks/</span> klasörüne indirilir ve oyuna başlarken mevcut dünyaların <span class="mono">datapacks/</span> klasörüne kopyalanır. Hedef bir sunucuysa doğrudan sunucunun dünyasının <span class="mono">datapacks/</span> klasörüne iner. Yeni bir dünyada oyun içinden <span class="mono">/datapack enable</span> ile etkinleştirebilirsin; sunucu çalışırken <span class="mono">/reload</span> veya yeniden başlatma gerekir.',
   plugin: 'Kur dediğinde eklenti ve zorunlu bağımlılıkları seçili Paper sunucusunun <span class="mono">plugins/</span> klasörüne indirilir. Sunucu çalışırken kurarsan değişikliğin etkili olması için sunucuyu yeniden başlatman gerekir.',
   modpack: 'Kur dediğinde paketin <span class="mono">modrinth.index.json</span> dosyası okunur; Minecraft sürümü ve yükleyici (Fabric / Forge / Quilt / NeoForge) paketten alınır, dosyalar internetten indirilir ve <b>yeni bir örnek</b> oluşturulup seçilir. Mevcut örneklerin ve dünyaların değişmez.',
 };
@@ -52,10 +52,13 @@ function mbType() {
 function mbMeta(st) {
   return MB_TYPE_META[(st && st.type) || 'mod'] || MB_TYPE_META.mod;
 }
+function mbServerTarget(st) {
+  return !!(st && st.serverId && (st.type === 'plugin' || st.type === 'mod' || st.type === 'datapack'));
+}
 function mbCtxQuery(st) {
   const p = new URLSearchParams();
   p.set('type', st.type);
-  if (st.type === 'plugin') p.set('server', st.serverId || '');
+  if (mbServerTarget(st)) p.set('server', st.serverId || '');
   else p.set('instance', st.instId || '');
   return p.toString();
 }
@@ -73,6 +76,14 @@ function mbSubHtml(st) {
   if (t === 'plugin') {
     return '<b>' + esc(st.targetName) + '</b> · Paper ' + esc(st.mc) +
       ' — yalnızca bu sunucu sürümüne uygun eklentiler listelenir; zorunlu bağımlılıklar otomatik kurulur.';
+  }
+  if (st.serverId && t === 'mod') {
+    return '<b>' + esc(st.targetName) + ' sunucusu</b> · Minecraft ' + esc(st.mc) + ' · ' + esc(st.loaderLabel || 'Fabric') +
+      ' — yalnızca bu sunucu sürümüne uygun modlar listelenir; dosyalar sunucunun <span class="mono">mods/</span> klasörüne kurulur, zorunlu bağımlılıklar otomatik indirilir.';
+  }
+  if (st.serverId && t === 'datapack') {
+    return '<b>' + esc(st.targetName) + ' sunucusu</b> · Minecraft ' + esc(st.mc) + ' · ' + esc(st.loaderLabel || 'Sunucu') +
+      ' — bu sürümle uyumlu veri paketleri listelenir; dosyalar sunucunun dünyasının <span class="mono">datapacks/</span> klasörüne kurulur.';
   }
   if (t === 'modpack') {
     return 'Minecraft <b>' + esc(st.mc) + '</b> · tüm yükleyiciler — bu sürümle uyumlu mod paketleri listelenir. ' +
@@ -98,16 +109,28 @@ function openModBrowser(opts = {}) {
   const type = (opts.type && MB_TYPE_META[opts.type]) ? opts.type : (S.contentType || 'mod');
   const meta = MB_TYPE_META[type] || MB_TYPE_META.mod;
   let st;
-  if (type === 'plugin') {
-    const sid = effectivePluginServer();
-    const srv = sid ? srvById(sid) : null;
-    if (!srv || !srv.plugin_capable) {
-      toast('Eklentiler için önce Paper yazılımlı bir yerel sunucu oluştur.', 'error', 4200);
+  const serverId = (type === 'mod' || type === 'plugin' || type === 'datapack')
+    ? (opts.server || ((type === 'plugin' || opts.context) ? effectiveContentServer(type) : '')) : '';
+  if (serverId) {
+    const srv = srvById(serverId);
+    if (type === 'plugin') {
+      if (!srv || !srv.plugin_capable) {
+        toast('Eklentiler için önce Paper yazılımlı bir yerel sunucu oluştur.', 'error', 4200);
+        return;
+      }
+    } else if (type === 'mod') {
+      if (!srv || !srv.supports_mods) {
+        toast('Sunucu modları için Fabric yazılımlı bir yerel sunucu gerekir.', 'error', 4200);
+        return;
+      }
+    } else if (!srv) {
+      toast('Hedef sunucu bulunamadı.', 'error', 3800);
       return;
     }
     st = {
-      type, instId: '', serverId: srv.id, targetName: srv.name || 'Paper sunucusu',
-      mc: srv.version || '', loaderLabel: 'Paper',
+      type, instId: '', serverId: srv.id, targetName: srv.name || 'Sunucu',
+      mc: srv.version || '',
+      loaderLabel: type === 'plugin' ? 'Paper' : (srv.software_label || (type === 'mod' ? 'Fabric' : '')),
     };
   } else {
     const inst = curInst();
@@ -273,12 +296,14 @@ function isContentInstalled(pid) {
   if (!st || !pid) return false;
   if (st.type === 'modpack') return false;
   const d = S.content;
-  if (d && d.type === st.type) {
-    if (st.type === 'plugin') {
-      if (d._key === contentKey('plugin', '', st.serverId)) return (d.items || []).some((x) => x.project_id === pid);
-    } else if (st.instId && d._key === contentKey(st.type, st.instId, '')) {
+  if (mbServerTarget(st)) {
+    if (d && d.type === st.type && d._key === contentKey(st.type, '', st.serverId)) {
       return (d.items || []).some((x) => x.project_id === pid);
     }
+    return false;
+  }
+  if (d && d.type === st.type && st.instId && d._key === contentKey(st.type, st.instId, '')) {
+    return (d.items || []).some((x) => x.project_id === pid);
   }
   if (st.type === 'mod') {
     const m = S.modsData;
@@ -437,8 +462,9 @@ async function mbInstall(projectId, versionId, btn) {
   const meta = mbMeta(st);
   const typeInfo = contentTypeMeta(st.type);
   const body = { type: st.type, project_id: projectId, version_id: versionId || null };
-  if (st.type === 'plugin') {
-    if (!st.serverId || !srvById(st.serverId)) { toast('Eklenti sunucusu bulunamadı. Sunucular sayfasından tekrar dene.', 'error', 4200); return; }
+  if (mbServerTarget(st)) {
+    const srv = srvById(st.serverId);
+    if (!srv) { toast('Hedef sunucu bulunamadı. Sunucular sayfasından tekrar dene.', 'error', 4200); return; }
     body.server = st.serverId;
   } else {
     const inst = (S.boot.instances || []).find((i) => i.id === st.instId);

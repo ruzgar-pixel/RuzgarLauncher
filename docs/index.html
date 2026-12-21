@@ -402,8 +402,8 @@
 
         <article class="feature-card reveal">
           <span class="f-ic"><svg class="ic" aria-hidden="true"><use href="#i-server"/></svg></span>
-          <h3>Sunuculara tek tıkla katıl</h3>
-          <p>Sık girdiğin sunucuları kaydet; ana sayfadan veya Sunucular sayfasından tek tıkla katıl. Modern sürümlerde Quick Play, eski sürümlerde <code>--server</code> kullanılır.</p>
+          <h3>Sunucular: canlı durum ve tek tıkla katıl</h3>
+          <p>Sık girdiğin sunucuları kaydet; kartlarda <b>Çevrimiçi / Çevrimdışı</b>, sürüm, oyuncu sayısı, ping (ms) ve MOTD canlı görünür. Tek tıkla katıl (Quick Play / <code>--server</code>). Kendi Paper / Fabric / Vanilla sunucunu kur, konsoldan yönet; Paper'a eklenti, Fabric'e sunucu modu, hepsine veri paketi ekle.</p>
         </article>
 
         <article class="feature-card reveal">
@@ -757,7 +757,7 @@
         </details>
         <details>
           <summary>Android sürümü var mı? Nasıl kurulur?</summary>
-          <div class="faq-a"><p>Evet. 2.2.0 beta sürümü yayında: <code>RuzgarMC-Android-2.2.0-arm64.apk</code> (165,3 MB). Android 8.0 (API 26) ve üzeri, arm64-v8a (64-bit) cihazlar içindir. Fold Craft Launcher (FCL) tabanlıdır; RuzgarMC adı, simgesi ve mor temasıyla yeniden markalanmıştır. 2.2.0 ile uygulama, PC'deki mor / neon arayüzü andıran dikey bir ana ekranla açılır: R logosu, başlık, arama / bildirim / ayarlar düğmeleri, "Önerilen" (Fabric 1.21.11) kartı, Oyna düğmesi, 3×2 hızlı erişim karoları (Sürümler, Modlar, Skinler, Ayarlar, Hesap, Dosyalar), Haberler ve alt menü (Ana Sayfa, Sürümler, Modlar, Profil). Karolar FCL'nin mevcut sayfalarını açar; oyun içi ve mod sayfaları FCL'nin yatay arayüzünü kullanır. Yeni bir sürüm çıkınca ana ekranda "YENİ SÜRÜM" bildirimi belirir; İndir ve Kur APK'yı indirip Android kurulum ekranını açar (ilk seferde bu kaynağa bilinmeyen uygulama yükleme izni gerekir). Sürüm yöneticisi, mod kurulumu, Java çalışma zamanları ve kontrol ayarları FCL'den gelir. Bu beta hata ayıklama (debug) anahtarıyla imzalanmıştır ve fiziksel cihazda test edilmemiştir; kaynak kodu <a class="text-link" href="https://github.com/ruzgar-pixel/RuzgarMC-Android" target="_blank" rel="noopener">RuzgarMC-Android</a> deposunda GPL-3.0 lisansı altındadır.</p></div>
+          <div class="faq-a"><p>Evet. 2.2.0 beta sürümü yayında: <code>RuzgarMC-Android-2.2.0-arm64.apk</code> (165,3 MB). Android 8.0 (API 26) ve üzeri, arm64-v8a (64-bit) cihazlar içindir. Fold Craft Launcher (FCL) tabanlıdır; RuzgarMC adı, simgesi ve mor temasıyla yeniden markalanmıştır. 2.2.0 ile uygulama, PC'deki mor / neon arayüzü andıran dikey bir ana ekranla açılır: R logosu, başlık, arama / bildirim / ayarlar düğmeleri, "Önerilen" (Fabric 1.21.11) kartı, Oyna düğmesi, 3×2 hızlı erişim karoları (Sürümler, Modlar, Skinler, Ayarlar, Hesap, Dosyalar), Haberler ve alt menü (Ana Sayfa, Sürümler, Modlar, Profil). Fork'un <code>main</code> dalında ve Play AAB'sinde ayrıca geniş <b>Sunucular</b> karosu ve <b>Sunucular ekranı</b> var: kayıtlı sunucular, canlı durum (Çevrimiçi / Çevrimdışı, MOTD, sürüm, oyuncu sayısı, ping) ve tek dokunuşla katıl. Releases'teki 2.2.0 APK'sı bu ekrandan önce yüklendiği için o APK'da Sunucular ekranı yoktur; bir sonraki APK derlemesinde gelir. Telefonda sunucu barındırma ve sunucuya eklenti / mod / veri paketi kurma yoktur, istemci modları Modlar sayfasından kurulur. Karolar FCL'nin mevcut sayfalarını açar; oyun içi ve mod sayfaları FCL'nin yatay arayüzünü kullanır. Yeni bir sürüm çıkınca ana ekranda "YENİ SÜRÜM" bildirimi belirir; İndir ve Kur APK'yı indirip Android kurulum ekranını açar (ilk seferde bu kaynağa bilinmeyen uygulama yükleme izni gerekir). Google Play sürümü (<code>com.ruzgar.mc</code>) için imzalı AAB hazırlığı tamamlandı; mağaza yayını henüz yapılmadı ve Play sürümünde uygulama içi APK güncellemesi kapalıdır (güncellemeler Play üzerinden gelir). Sürüm yöneticisi, mod kurulumu, Java çalışma zamanları ve kontrol ayarları FCL'den gelir. Bu beta hata ayıklama (debug) anahtarıyla imzalanmıştır ve fiziksel cihazda test edilmemiştir; kaynak kodu <a class="text-link" href="https://github.com/ruzgar-pixel/RuzgarMC-Android" target="_blank" rel="noopener">RuzgarMC-Android</a> deposunda GPL-3.0 lisansı altındadır.</p></div>
         </details>
         <details>
           <summary>iPhone veya iPad'de çalışır mı? Nasıl kurulur?</summary>
@@ -842,6 +842,7 @@
           <li><a href="https://github.com/ruzgar-pixel/RuzgarMC-iOS" target="_blank" rel="noopener">iOS kaynak kodu (Amethyst çatalı)</a></li>
           <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher#readme" target="_blank" rel="noopener">Belgeler (README)</a></li>
           <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher/blob/main/LICENSE" target="_blank" rel="noopener">MIT Lisansı</a></li>
+          <li><a href="gizlilik.html">Gizlilik Politikası</a></li>
           <li><a href="https://github.com/ruzgar-pixel/RuzgarMC-Android/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0 Lisansı (Android)</a></li>
           <li><a href="https://github.com/ruzgar-pixel/RuzgarMC-iOS/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0 Lisansı (iOS)</a></li>
           <li><a href="https://github.com/ruzgar-pixel/RuzgarLauncher/issues" target="_blank" rel="noopener">Hata bildir / öneri</a></li>

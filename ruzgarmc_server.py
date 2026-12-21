@@ -34,6 +34,145 @@ import ruzgarmc_mods as mods
 VERSION = engine.VERSION
 UPDATE_REPO_FALLBACK = "https://github.com/ruzgar-pixel/RuzgarLauncher"
 
+_SRV_COLOR_RE = re.compile("\u00a7.")
+_SRV_HOST_RE = re.compile(
+    r"^[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?)*$"
+)
+
+
+def _mc_varint(value):
+    """Minecraft protokolü için VarInt kodlar (işaretsiz 32-bit)."""
+    value = int(value) & 0xFFFFFFFF
+    out = bytearray()
+    while True:
+        if (value & ~0x7F) == 0:
+            out.append(value)
+            return bytes(out)
+        out.append((value & 0x7F) | 0x80)
+        value >>= 7
+
+
+def _mc_read_varint(sock):
+    result = 0
+    shift = 0
+    while True:
+        chunk = sock.recv(1)
+        if not chunk:
+            raise EOFError("bağlantı kesildi")
+        b = chunk[0]
+        result |= (b & 0x7F) << shift
+        if (b & 0x80) == 0:
+            return result
+        shift += 7
+        if shift >= 35:
+            raise ValueError("geçersiz varint")
+
+
+def _mc_flat_text(value):
+    """Sunucu MOTD'si düz metin, JSON bileşeni veya dizi olabilir; metne çevirir."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        out = str(value.get("text") or "")
+        extra = value.get("extra")
+        if isinstance(extra, list):
+            for item in extra:
+                out += _mc_flat_text(item)
+        return out
+    if isinstance(value, list):
+        return "".join(_mc_flat_text(item) for item in value)
+    return ""
+
+
+def parse_server_address(raw):
+    """'sunucu.com' / 'sunucu.com:25566' adresini (host, port) olarak ayırır."""
+    text = str(raw or "").strip()
+    if not text or any(ch.isspace() for ch in text):
+        raise ApiError("Geçerli bir sunucu adresi gir (ör. play.sunucu.com).")
+    if text.count(":") > 1:
+        raise ApiError("Geçersiz sunucu adresi. Biçim: sunucu.com veya sunucu.com:port")
+    if ":" in text:
+        host, port_text = text.rsplit(":", 1)
+        try:
+            port = int(port_text)
+        except ValueError:
+            raise ApiError("Geçersiz sunucu portu.")
+    else:
+        host, port = text, 25565
+    host = host.strip().strip(".")
+    if not host or len(host) > 253 or not _SRV_HOST_RE.match(host):
+        raise ApiError("Geçersiz sunucu adresi. Biçim: sunucu.com veya sunucu.com:port")
+    if port < 1 or port > 65535:
+        raise ApiError("Sunucu portu 1–65535 arasında olmalı.")
+    return host.lower(), port
+
+
+def mc_server_ping(host, port, timeout=3.0):
+    """Minecraft Server List Ping (1.7+): MOTD, sürüm, oyuncu sayısı ve ping."""
+    started = time.time()
+    sock = None
+    try:
+        sock = socket.create_connection((host, int(port)), timeout=timeout)
+        sock.settimeout(timeout)
+        host_bytes = host.encode("utf-8")
+        payload = (
+            b"\x00"
+            + _mc_varint(760)
+            + _mc_varint(len(host_bytes))
+            + host_bytes
+            + int(port).to_bytes(2, "big")
+            + _mc_varint(1)
+        )
+        sock.sendall(_mc_varint(len(payload)) + payload + b"\x01\x00")
+        length = _mc_read_varint(sock)
+        if length <= 0 or length > 2000000:
+            raise ValueError("geçersiz yanıt")
+        packet_id = _mc_read_varint(sock)
+        if packet_id != 0:
+            raise ValueError("beklenmeyen paket")
+        json_len = _mc_read_varint(sock)
+        if json_len <= 0 or json_len > 1000000:
+            raise ValueError("geçersiz json")
+        buf = bytearray()
+        while len(buf) < json_len:
+            chunk = sock.recv(json_len - len(buf))
+            if not chunk:
+                raise EOFError("bağlantı kesildi")
+            buf.extend(chunk)
+        elapsed = int((time.time() - started) * 1000)
+        data = json.loads(buf.decode("utf-8", errors="replace"))
+        version = data.get("version") if isinstance(data.get("version"), dict) else {}
+        players = data.get("players") if isinstance(data.get("players"), dict) else {}
+        motd = _SRV_COLOR_RE.sub("", _mc_flat_text(data.get("description")))
+        motd = re.sub(r"[\r\n]+", " ", motd)
+        motd = re.sub(r"[ \t]{2,}", " ", motd).strip()
+        favicon = data.get("favicon")
+        return {
+            "online": True,
+            "motd": motd[:120],
+            "version": str(version.get("name") or "")[:60],
+            "protocol": version.get("protocol") if isinstance(version.get("protocol"), int) else -1,
+            "players_online": players.get("online") if isinstance(players.get("online"), int) else -1,
+            "players_max": players.get("max") if isinstance(players.get("max"), int) else -1,
+            "ping_ms": elapsed,
+            "has_icon": isinstance(favicon, str) and favicon.startswith("data:image/png;base64,"),
+        }
+    except socket.timeout:
+        return {"online": False, "error": "Zaman aşımı"}
+    except socket.gaierror:
+        return {"online": False, "error": "Adres bulunamadı"}
+    except ConnectionRefusedError:
+        return {"online": False, "error": "Bağlantı reddedildi"}
+    except Exception:  # noqa: BLE001
+        return {"online": False, "error": "Bağlantı kurulamadı"}
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+
 
 def resource_dir():
     """PyInstaller ile paketlendiğinde çıkarım klasörünü, aksi halde proje klasörünü döndürür."""
@@ -314,6 +453,7 @@ class App:
         self.server_lock = threading.RLock()
         self.server_procs = {}
         self.server_logs = {}
+        self.server_pings = {}
         self.server_start_jobs = {}
         self._csl_fail = set()
         self.quit_callback = None
@@ -829,22 +969,26 @@ class App:
     def start_mod_install(self, inst_id, project_id, version_id=None):
         return self.start_content_install(inst_id, "mod", project_id, version_id)
 
-    def start_plugin_install(self, server_id, project_id, version_id=None):
+    def start_server_content_install(self, server_id, ptype, project_id, version_id=None):
+        """Yerel sunucuya Modrinth'ten içerik kurar: Fabric modu, Paper eklentisi veya veri paketi."""
+        ptype = str(ptype or "mod")
+        if ptype not in ("mod", "plugin", "datapack"):
+            raise ApiError("Geçersiz içerik türü.")
         srv = self._require_server(server_id)
-        if srv.get("kind") != "local":
-            raise ApiError("Eklentiler yalnızca yerel sunuculara kurulabilir.")
-        if (srv.get("software") or "vanilla") != "paper":
-            raise ApiError("Bu sunucu yazılımı eklenti desteklemiyor. Eklentiler için sunucuyu Paper olarak ayarla.")
+        root, mc, loader, ctx = self.content_context(None, server_id, ptype)
         if not project_id:
             raise ApiError("Proje kimliği gerekli.")
-        job = self.new_job("plugin", "Eklenti kuruluyor: %s" % (srv.get("name") or ""))
+        label = mods.TYPE_LABELS.get(ptype, "İçerik")
+        job = self.new_job(ptype, "%s kuruluyor: %s" % (label, srv.get("name") or ""))
         job.server_id = server_id
         job.instance_id = None
-        root = self.server_dir(server_id)
         threading.Thread(target=self._run_content_install,
-                         args=(job, root, "plugin", srv["version"], "paper", project_id, version_id,
+                         args=(job, root, ptype, mc, loader, project_id, version_id,
                                None, server_id), daemon=True).start()
         return job
+
+    def start_plugin_install(self, server_id, project_id, version_id=None):
+        return self.start_server_content_install(server_id, "plugin", project_id, version_id)
 
     # ------------------------------------------------------------ mod paketleri
     def _safe_rel_path(self, path, allow_top=None):
@@ -1099,12 +1243,34 @@ class App:
                     pass
 
     # ------------------------------------------------------ yerel içerik yükleme
-    def content_context(self, inst_id=None, server_id=None, ptype="mod"):
+    def _server_content_context(self, server_id, ptype):
+        """Yerel sunucu hedefli içerik bağlamı: (kök klasör, MC sürümü, yükleyici, ctx)."""
+        srv = self._require_server(server_id)
+        if srv.get("kind") != "local":
+            raise ApiError("İçerik yalnızca yerel sunuculara kurulabilir.")
+        software = srv.get("software") or "vanilla"
+        mc = srv.get("version") or ""
         if ptype == "plugin":
-            srv = self._require_server(server_id)
-            if srv.get("kind") != "local":
-                raise ApiError("Geçersiz sunucu.")
-            return self.server_dir(server_id), srv["version"], srv.get("software") or "vanilla", {"server_id": server_id}
+            if software != "paper":
+                raise ApiError("Bu sunucu yazılımı eklenti desteklemiyor. Eklentiler için sunucuyu Paper olarak ayarla.")
+            return self.server_dir(server_id), mc, "paper", {"server_id": server_id}
+        if ptype == "mod":
+            if software != "fabric":
+                raise ApiError("Bu sunucu yazılımı mod desteklemiyor. Sunucu modları için sunucuyu Fabric olarak ayarla.")
+            return self.server_dir(server_id), mc, "fabric", {"server_id": server_id}
+        if ptype == "datapack":
+            # Veri paketleri sunucunun dünyasına (level-name/datapacks) kurulur.
+            return self.server_dir(server_id) / self._server_level_name(server_id), mc, "datapack", {"server_id": server_id}
+        raise ApiError("Bu içerik türü sunuculara kurulamaz.")
+
+    def content_context(self, inst_id=None, server_id=None, ptype="mod"):
+        ptype = str(ptype or "mod")
+        if ptype not in mods.PROJECT_TYPES:
+            raise ApiError("Geçersiz içerik türü.")
+        if server_id:
+            return self._server_content_context(server_id, ptype)
+        if ptype == "plugin":
+            raise ApiError("Eklentiler için bir sunucu seç.")
         inst = self._require_inst(inst_id)
         return self.core.instance_dir(inst_id), inst["version"], inst.get("loader") or "vanilla", {"instance_id": inst_id}
 
@@ -1112,8 +1278,15 @@ class App:
         ptype = str(ptype or "mod")
         root, mc, loader, ctx = self.content_context(inst_id, server_id, ptype)
         items = mods.list_content(root, ptype)
-        if ptype == "plugin":
-            loader_label = SERVER_SOFTWARE_LABELS.get(loader, loader)
+        srv = self._require_server(ctx["server_id"]) if "server_id" in ctx else None
+        if srv is not None:
+            software = srv.get("software") or "vanilla"
+            if ptype == "plugin":
+                loader_label = SERVER_SOFTWARE_LABELS.get(loader, loader)
+            elif ptype == "datapack":
+                loader_label = SERVER_SOFTWARE_LABELS.get(software, software)
+            else:
+                loader_label = engine.LOADER_LABELS.get(loader, loader)
         else:
             loader_label = engine.LOADER_LABELS.get(loader, loader)
         out = {
@@ -1129,19 +1302,27 @@ class App:
         out.update(ctx)
         if ptype == "mod":
             out.update({
-                "instance_id": inst_id,
-                "mods": items,
                 "supports_mods": loader in mods.MODRINTH_LOADER,
+                "mods": items,
                 "mods_dir": str(root / "mods"),
             })
+            if srv is None:
+                out.update({"instance_id": inst_id})
         elif ptype == "plugin":
-            srv = self._require_server(server_id)
+            out.update({"supports_plugin": bool(srv and (srv.get("software") or "vanilla") == "paper")})
+        if srv is not None:
+            software = srv.get("software") or "vanilla"
             out.update({
-                "supports_plugin": (srv.get("software") or "vanilla") == "paper",
+                "supports_mods": software == "fabric",
+                "supports_plugin": software == "paper",
+                "supports_plugins": software == "paper",
                 "server_name": srv.get("name") or "",
-                "server_software": srv.get("software") or "vanilla",
-                "running": self._server_running(server_id),
+                "server_software": software,
+                "server_software_label": SERVER_SOFTWARE_LABELS.get(software, software),
+                "running": self._server_running(ctx["server_id"]),
             })
+            if ptype == "datapack":
+                out["world"] = self._server_level_name(ctx["server_id"])
         return out
 
     def import_content_file(self, inst_id=None, server_id=None, ptype="mod", filename="", tmp_path=None):
@@ -1182,7 +1363,8 @@ class App:
         mods.save_content_meta(root, ptype, meta)
         res = {"ok": True, "type": ptype, "filename": safe, "name": Path(safe).stem}
         res.update(ctx)
-        if ptype == "plugin" and self._server_running(server_id):
+        sid = ctx.get("server_id")
+        if sid and self._server_running(sid):
             res["restart_required"] = True
         return res
 
@@ -1400,6 +1582,48 @@ class App:
         self._ensure_csl(dict(inst), log=log)
 
     # ------------------------------------------------------------- sunucular
+    def _server_level_name(self, server_id):
+        """server.properties içindeki level-name (dünya klasörü) değerini döndürür."""
+        name = "world"
+        try:
+            p = self.server_dir(server_id) / "server.properties"
+            if p.exists():
+                for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    if k.strip() == "level-name":
+                        v = v.strip()
+                        v = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), v)
+                        name = v or "world"
+                        break
+        except OSError:
+            pass
+        name = name.replace("\\", "/").strip().strip("/")
+        if not name or "/" in name or name in (".", "..") or len(name) > 64:
+            return "world"
+        return name
+
+    def _count_dir_files(self, folder, pattern):
+        try:
+            if not folder.is_dir():
+                return 0
+            return sum(1 for f in folder.glob(pattern) if f.is_file())
+        except OSError:
+            return 0
+
+    def _server_content_counts(self, server_id, software):
+        sdir = self.server_dir(server_id)
+        counts = {"mod": 0, "plugin": 0, "datapack": 0}
+        if software == "fabric":
+            counts["mod"] = self._count_dir_files(sdir / "mods", "*.jar")
+        elif software == "paper":
+            counts["plugin"] = self._count_dir_files(sdir / "plugins", "*.jar")
+        world = sdir / self._server_level_name(server_id)
+        counts["datapack"] = self._count_dir_files(world / "datapacks", "*.zip")
+        return counts
+
     def server_dir(self, server_id):
         return self.core.game_dir / "servers" / str(server_id)
 
@@ -1457,7 +1681,12 @@ class App:
             out["local"] = True
             out["address"] = "127.0.0.1:%d" % port
             out["software_label"] = SERVER_SOFTWARE_LABELS.get(s.get("software") or "vanilla", s.get("software"))
-            out["plugin_capable"] = (s.get("software") or "vanilla") == "paper"
+            software = s.get("software") or "vanilla"
+            out["plugin_capable"] = software == "paper"
+            out["supports_plugins"] = software == "paper"
+            out["supports_mods"] = software == "fabric"
+            out["level_name"] = self._server_level_name(s["id"])
+            out["content_counts"] = self._server_content_counts(s["id"], software)
             out["directory"] = str(self.server_dir(s["id"]))
             out.update(self._server_status(s["id"]))
         else:
@@ -1472,6 +1701,32 @@ class App:
         with self._config_lock:
             srvs = [dict(s) for s in self.config.get("servers", [])]
         return [self._server_entry_view(s) for s in srvs]
+
+    def ping_server(self, server_id, force=False):
+        """Sunucuya Minecraft Server List Ping atar; kısa süreliğine önbelleğe alır."""
+        srv = self._require_server(server_id)
+        kind = srv.get("kind") or "remote"
+        if kind == "local":
+            state = self._server_status(server_id).get("state")
+            if state != "running":
+                self.server_pings.pop(server_id, None)
+                return {"online": False, "skipped": True, "state": state or "stopped"}
+            host, port = "127.0.0.1", int(srv.get("port") or 25565)
+        else:
+            host, port = parse_server_address(srv.get("address"))
+        cache_key = "%s:%d" % (host, port)
+        now = time.time()
+        cached = self.server_pings.get(server_id)
+        if (not force and cached and cached.get("_addr") == cache_key
+                and cached.get("_at", 0) > now - 12):
+            return {k: v for k, v in cached.items() if not k.startswith("_")}
+        result = mc_server_ping(host, port, timeout=2.5)
+        result["address"] = cache_key if port != 25565 else host
+        stored = dict(result)
+        stored["_at"] = now
+        stored["_addr"] = cache_key
+        self.server_pings[server_id] = stored
+        return result
 
     def add_remote_server(self, name, address):
         name = str(name or "").strip()[:30]
@@ -2631,14 +2886,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def _content_ctx(self, app, ptype, inst_id, server_id):
         """Arama/ayrıntı için (yükleyici, minecraft sürümü) döndürür."""
-        if ptype == "plugin":
+        if server_id:
             srv = app._require_server(server_id)
             if srv.get("kind") != "local":
-                raise ApiError("Eklentiler yalnızca yerel sunuculara kurulabilir.")
+                raise ApiError("İçerik yalnızca yerel sunuculara kurulabilir.")
             software = srv.get("software") or "vanilla"
-            if software != "paper":
-                raise ApiError("Bu sunucu yazılımı eklenti desteklemiyor. Eklentiler için sunucuyu Paper olarak ayarla.")
-            return "paper", srv.get("version") or ""
+            mc = srv.get("version") or ""
+            if ptype == "plugin":
+                if software != "paper":
+                    raise ApiError("Bu sunucu yazılımı eklenti desteklemiyor. Eklentiler için sunucuyu Paper olarak ayarla.")
+                return "paper", mc
+            if ptype == "mod":
+                if software != "fabric":
+                    raise ApiError("Bu sunucu yazılımı mod desteklemiyor. Sunucu modları için sunucuyu Fabric olarak ayarla.")
+                return "fabric", mc
+            if ptype == "datapack":
+                return "datapack", mc
+            raise ApiError("Bu içerik türü sunuculara kurulamaz.")
+        if ptype == "plugin":
+            raise ApiError("Eklentiler için bir sunucu seç.")
         inst = app._require_inst(inst_id)
         loader = inst.get("loader") or "vanilla"
         mc = inst.get("version") or ""
@@ -2869,6 +3135,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/servers/status":
             self._json({"servers": app.servers_view()})
             return
+        if path == "/api/servers/ping":
+            sid = q("id")
+            force = (q("force", "0") or "0") == "1"
+            self._json({"id": sid, "ping": app.ping_server(sid, force=force)})
+            return
         if path == "/api/servers/log":
             self._json(app.server_log(q("id"), q("lines", "200")))
             return
@@ -2997,20 +3268,20 @@ class Handler(BaseHTTPRequestHandler):
             ptype = (str(body.get("type") or "mod") if path == "/api/content/toggle" else "mod")
             if ptype not in mods.PROJECT_TYPES:
                 raise ApiError("Geçersiz içerik türü.")
+            server_target = bool(body.get("server")) and ptype in ("mod", "plugin", "datapack")
             try:
-                if ptype == "plugin":
-                    srv = app._require_server(body.get("server"))
-                    if srv.get("kind") != "local":
-                        raise ApiError("Geçersiz sunucu.")
-                    root = app.server_dir(srv["id"])
+                if server_target:
+                    root, _mc, _loader, ctx = app.content_context(None, body.get("server"), ptype)
                 else:
+                    if ptype == "plugin":
+                        raise ApiError("Eklentiler için bir sunucu seç.")
                     inst = app._require_inst(body.get("instance"))
                     root = app.core.instance_dir(inst["id"])
                 enabled = mods.toggle_content(root, ptype, body.get("filename"))
             except mods.ModError as e:
                 raise ApiError(str(e))
             res = {"ok": True, "enabled": enabled, "type": ptype}
-            if ptype == "plugin" and app._server_running(body.get("server")):
+            if server_target and app._server_running(body.get("server")):
                 res["restart_required"] = True
             self._json(res)
             return
@@ -3018,20 +3289,20 @@ class Handler(BaseHTTPRequestHandler):
             ptype = (str(body.get("type") or "mod") if path == "/api/content/remove" else "mod")
             if ptype not in mods.PROJECT_TYPES:
                 raise ApiError("Geçersiz içerik türü.")
+            server_target = bool(body.get("server")) and ptype in ("mod", "plugin", "datapack")
             try:
-                if ptype == "plugin":
-                    srv = app._require_server(body.get("server"))
-                    if srv.get("kind") != "local":
-                        raise ApiError("Geçersiz sunucu.")
-                    root = app.server_dir(srv["id"])
+                if server_target:
+                    root, _mc, _loader, ctx = app.content_context(None, body.get("server"), ptype)
                 else:
+                    if ptype == "plugin":
+                        raise ApiError("Eklentiler için bir sunucu seç.")
                     inst = app._require_inst(body.get("instance"))
                     root = app.core.instance_dir(inst["id"])
                 mods.remove_content(root, ptype, body.get("filename"))
             except mods.ModError as e:
                 raise ApiError(str(e))
             res = {"ok": True, "type": ptype}
-            if ptype == "plugin" and app._server_running(body.get("server")):
+            if server_target and app._server_running(body.get("server")):
                 res["restart_required"] = True
             self._json(res)
             return
@@ -3039,9 +3310,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == "/api/content/install":
                     ptype = str(body.get("type") or "mod")
-                    if ptype == "plugin":
-                        job = app.start_plugin_install(body.get("server"), body.get("project_id"),
-                                                       body.get("version_id"))
+                    if ptype not in mods.PROJECT_TYPES:
+                        raise ApiError("Geçersiz içerik türü.")
+                    if body.get("server") and ptype in ("mod", "plugin", "datapack"):
+                        job = app.start_server_content_install(body.get("server"), ptype,
+                                                               body.get("project_id"), body.get("version_id"))
+                    elif ptype == "plugin":
+                        raise ApiError("Eklentiler için bir sunucu seç.")
                     else:
                         job = app.start_content_install(body.get("instance"), ptype,
                                                         body.get("project_id"), body.get("version_id"))

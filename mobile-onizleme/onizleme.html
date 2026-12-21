@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RuzgarMC Android 2.2.0 — Telefon Arayüzü Önizlemesi</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #0A0514;
+    color: #F5F3FF;
+    font-family: 'Roboto', 'Segoe UI', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    position: relative;
+    width: 1300px;
+    margin: 0 auto;
+    padding: 40px 36px 44px;
+    overflow: hidden;
+  }
+  .glow { position: absolute; border-radius: 50%; pointer-events: none; }
+  .glow-a { width: 560px; height: 560px; right: -180px; top: -200px; background: radial-gradient(circle closest-side, rgba(168,85,247,.22), rgba(168,85,247,0)); }
+  .glow-b { width: 460px; height: 460px; left: -180px; bottom: 120px; background: radial-gradient(circle closest-side, rgba(34,211,238,.13), rgba(34,211,238,0)); }
+  .head { position: relative; display: flex; align-items: center; gap: 16px; }
+  .logo {
+    width: 58px; height: 58px; border-radius: 17px; flex: none;
+    background: linear-gradient(135deg, #D8B4FE 0%, #9333EA 52%, #5B21B6 100%);
+    border: 1px solid rgba(255,255,255,.4);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 32px; color: #fff; line-height: 1;
+    box-shadow: 0 4px 12px rgba(0,0,0,.4);
+  }
+  .head h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -.2px; }
+  .head p { margin: 4px 0 0; font-size: 15px; color: #BBAEE0; }
+  .meta { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .chip { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 100px; font-size: 12.5px; font-weight: 500; }
+  .chip-cyan { background: rgba(34,211,238,.15); color: #22D3EE; }
+  .chip-purple { background: rgba(168,85,247,.18); color: #D8B4FE; }
+  .chip-amber { background: rgba(251,191,36,.16); color: #FDE68A; }
+  .meta .note { font-size: 12.5px; color: #9186B5; margin-left: 4px; }
+  .grid { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px 26px; margin-top: 28px; }
+  .card { display: flex; flex-direction: column; align-items: center; }
+  .frame {
+    width: 372px; padding: 8px; border-radius: 40px;
+    background: linear-gradient(180deg, #1B1233, #120B24);
+    border: 1px solid rgba(168,85,247,.38);
+    box-shadow: 0 18px 42px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.03) inset;
+  }
+  .frame img { display: block; width: 100%; height: auto; border-radius: 32px; }
+  .cap { margin-top: 14px; text-align: center; }
+  .cap b { display: block; font-size: 16.5px; font-weight: 700; color: #F5F3FF; }
+  .cap span { display: block; margin-top: 3px; font-size: 12.5px; color: #BBAEE0; line-height: 1.35; max-width: 360px; }
+  .cap em { font-style: normal; color: #FBBF24; font-weight: 500; }
+  .foot {
+    position: relative; margin-top: 32px; padding-top: 18px;
+    border-top: 1px solid rgba(255,255,255,.09);
+    font-size: 12px; color: #9186B5; line-height: 1.55;
+  }
+  .foot b { color: #BBAEE0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+
+  <div class="head">
+    <div class="logo">R</div>
+    <div>
+      <h1>RuzgarMC Android 2.2.0 — Telefon Arayüzü</h1>
+      <p>PC'deki mor / neon tasarımın telefona uyarlanmış hali · dikey ana ekran, güncelleme bildirimi, bildirimler, arama, haberler, sunucular</p>
+    </div>
+  </div>
+
+  <div class="meta">
+    <span class="chip chip-cyan">Android 2.2.0</span>
+    <span class="chip chip-purple">arm64-v8a · 165,3 MB</span>
+    <span class="chip chip-amber">HTML önizleme — gerçek cihaz ekran görüntüsü değil</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="frame"><img src="01-ana-ekran.png" alt="Ana ekran"></div>
+      <div class="cap"><b>1 · Ana Ekran</b><span>Uygulama açılınca görünen ekran. R logosu, başlık, arama / bildirim / ayarlar, "Önerilen" kartı, Oyna, 3×2 karolar, Haberler ve alt menü.</span></div>
+    </div>
+    <div class="card">
+      <div class="frame"><img src="02-guncelleme-bildirimi.png" alt="Güncelleme bildirimi"></div>
+      <div class="cap"><b>2 · Güncelleme Bildirimi</b><span>Yeni sürüm çıkınca üstte "YENİ SÜRÜM" kartı ve zilde kırmızı nokta belirir. <em>Örnek: v2.3.0 yayında</em> — İndir ve Kur APK'yı indirip kurulum ekranını açar.</span></div>
+    </div>
+    <div class="card">
+      <div class="frame"><img src="03-bildirimler.png" alt="Bildirimler"></div>
+      <div class="cap"><b>3 · Bildirimler</b><span>Zil simgesine dokununca açılır: güncelleme kartı (Ayrıntılar / İndir ve Kur), son haberler ve Kontrol Et. <em>Örnek: güncelleme varken</em></span></div>
+    </div>
+    <div class="card">
+      <div class="frame"><img src="04-arama.png" alt="Arama"></div>
+      <div class="cap"><b>4 · Arama</b><span>Büyüteç: sayfa, kurulu sürüm ve haberleri arar. Görselde "mod" yazılmış hali: Modlar sayfası + RuzgarMC v2.1.0 haberi.</span></div>
+    </div>
+    <div class="card">
+      <div class="frame"><img src="05-haberler.png" alt="Haberler ve Sürümler"></div>
+      <div class="cap"><b>5 · Haberler ve Sürümler</b><span>"Tümünü Gör" ile açılır. GitHub Releases'teki gerçek sürümler (v2.2.0, v2.1.0, v2.0.0) listelenir; dokununca sürüm sayfası açılır.</span></div>
+    </div>
+    <div class="card">
+      <div class="frame"><img src="06-tum-icerik.png" alt="Tüm içerik"></div>
+      <div class="cap"><b>6 · Tüm İçerik (kaydırılmış hali)</b><span>Aşağı kaydırınca tüm haber kartları ve alt bilgi görünür. Alt menü ekranın altında sabit kalır.</span></div>
+    </div>
+    <div class="card">
+      <div class="frame"><img src="07-sunucular.png" alt="Sunucular"></div>
+      <div class="cap"><b>7 · Sunucular (YENİ — fork <code>main</code> / Play AAB)</b><span>Ana ekrandaki geniş "Sunucular" karosuyla açılır: kayıtlı sunucular, canlı durum (MOTD, sürüm, oyuncu sayısı, ping) ve tek dokunuşla katıl. Bu ekran fork'un <code>main</code> dalında ve Play AAB'sinde var; Releases'teki 2.2.0 APK'sı bu ekrandan önce yüklendiği için o APK'da yoktur (sonraki APK derlemesinde gelir). <em>Telefonda sunucuya mod/eklenti/veri paketi kurma ve barındırma yok</em>; o iş masaüstünde, istemci modları Modlar sayfasında.</span></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>Not:</b> Bu görseller HTML önizlemedir: RuzgarHomeActivity / RuzgarHomeDialogs / RuzgarServersActivity / RuzgarUi Kotlin dosyalarındaki dp, renk ve metin değerleriyle çizilip Edge'de 412×915 (2x) ekran görüntüsü alındı. Gerçek cihaz veya emülatör görüntüsü değildir; telefonda yazı tipi ve boşluklar birkaç piksel değişebilir, sistem çubuğu ve hareket çubuğu temsilidir. Haber kartlarındaki sürüm notları GitHub Releases'ten gerçek verilerdir (20 Aralık 2026 anlık görüntüsü). Sunucular ekranı fork'un <code>main</code> dalında ve Play AAB'sinde bulunur; Releases'teki 2.2.0 APK'sı bu ekrandan önce yüklendiği için o APK'da yoktur. Sunucular ekranındaki Hypixel satırı 21 Aralık 2026'da gerçek Minecraft Server List Ping yanıtından alınan değerlerdir (oyuncu sayısı ve ms anlık değişir); KapaliSrv çevrimdışı örnektir.
+  </div>
+</div>
+</body>
+</html>

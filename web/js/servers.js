@@ -4,9 +4,9 @@
    ========================================================================== */
 
 const SERVER_SOFTWARE_INFO = {
-  vanilla: { name: 'Vanilla', ic: 'layers', hint: 'Modsuz, eklentisiz resmi Mojang sunucusu. İlk başlatmada yalnızca vanilla server.jar indirilir.' },
-  paper: { name: 'Paper', ic: 'zap', hint: 'Eklenti (plugin) destekler: Bukkit / Spigot / Paper eklentileri çalışır. İlk başlatmada Java ve Paper sunucu jar\'ı otomatik indirilir.' },
-  fabric: { name: 'Fabric', ic: 'sparkles', hint: 'Fabric modlarıyla sunucu. İlk başlatmada Fabric Server Launcher ve vanilla sunucu indirilir; modları sunucu klasöründeki mods/ klasörüne ayrıca koyman gerekir.' },
+  vanilla: { name: 'Vanilla', ic: 'layers', hint: 'Modsuz, eklentisiz resmi Mojang sunucusu. Veri paketleri (datapacks) kurulabilir; ilk başlatmada yalnızca vanilla server.jar indirilir.' },
+  paper: { name: 'Paper', ic: 'zap', hint: 'Eklenti (plugin) destekler: Bukkit / Spigot / Paper eklentileri çalışır. Eklenti ve veri paketlerini Modrinth\'ten kurabilirsin. İlk başlatmada Java ve Paper sunucu jar\'ı otomatik indirilir.' },
+  fabric: { name: 'Fabric', ic: 'sparkles', hint: 'Fabric modlarıyla sunucu. Sunucu modlarını ve veri paketlerini Modrinth\'ten kurabilirsin. İlk başlatmada Fabric Server Launcher ve vanilla sunucu indirilir.' },
 };
 const SRV_GAMEMODES = [['survival', 'Hayatta Kalma (survival)'], ['creative', 'Yaratıcı (creative)'], ['adventure', 'Macera (adventure)'], ['spectator', 'İzleyici (spectator)']];
 const SRV_DIFFICULTIES = [['peaceful', 'Barışçıl (peaceful)'], ['easy', 'Kolay (easy)'], ['normal', 'Normal (normal)'], ['hard', 'Zor (hard)']];
@@ -127,8 +127,8 @@ function upgradeServerVersionField() {
 function srvSoftwareHintHtml(f) {
   const info = SERVER_SOFTWARE_INFO[f.software] || SERVER_SOFTWARE_INFO.vanilla;
   let extra = '';
-  if (f.software === 'paper') extra = ' <b>Eklenti kurabilirsin:</b> İçerik → Eklentiler.';
-  else if (f.software === 'fabric') extra = ' Mod kurulumu için yalnızca sunucu klasöründeki <span class="mono">mods/</span> klasörünü kullanabilirsin.';
+  if (f.software === 'paper') extra = ' <b>Eklenti kurabilirsin:</b> sunucu kartındaki <b>Eklentiler</b> düğmesi.';
+  else if (f.software === 'fabric') extra = ' <b>Mod kurabilirsin:</b> sunucu kartındaki <b>Modlar</b> düğmesi.';
   return ic(info.ic, 14) + ' <b>' + esc(info.name) + ':</b> ' + info.hint + extra;
 }
 function updateServerFormHints() {
@@ -329,7 +329,9 @@ function consoleActionsHtml(s) {
   }
   return primary +
     '<button class="btn ghost sm" data-action="open-srv-folder" data-id="' + id + '">' + ic('folder', 14) + ' Klasör</button>' +
-    (s.plugin_capable ? '<button class="btn ghost sm" data-action="srv-plugins" data-id="' + id + '">' + ic('puzzle', 14) + ' Eklentiler</button>' : '') +
+    (s.supports_mods ? '<button class="btn ghost sm" data-action="srv-content" data-type="mod" data-id="' + id + '">' + ic('puzzle', 14) + ' Modlar</button>' : '') +
+    (s.plugin_capable ? '<button class="btn ghost sm" data-action="srv-content" data-type="plugin" data-id="' + id + '">' + ic('puzzle', 14) + ' Eklentiler</button>' : '') +
+    '<button class="btn ghost sm" data-action="srv-content" data-type="datapack" data-id="' + id + '">' + ic('database', 14) + ' Veri Paketi</button>' +
     '<button class="btn ghost sm" data-action="srv-settings" data-id="' + id + '">' + ic('settings', 14) + ' Ayarlar</button>';
 }
 
@@ -511,13 +513,19 @@ function serverDelete(id) {
   });
 }
 
-function openServerPlugins(serverId) {
+const SERVER_CONTENT_PAGE_TYPES = ['mod', 'plugin', 'datapack'];
+/* Sunucu kartındaki içerik düğmeleri: İçerik sayfasını o sunucuya hedefleyerek açar. */
+function openServerContent(serverId, type = 'plugin') {
+  if (!SERVER_CONTENT_PAGE_TYPES.includes(type)) type = 'plugin';
   const s = srvById(serverId);
-  if (!s || !s.plugin_capable) { toast('Eklentiler yalnızca Paper yazılımlı yerel sunucularda çalışır.', 'error', 3800); return; }
-  S.pluginServer = serverId;
-  S.contentType = 'plugin';
+  if (!s || !s.local) { toast('Sunucu bulunamadı.', 'error', 3800); return; }
+  if (type === 'plugin' && !s.plugin_capable) { toast('Eklentiler yalnızca Paper yazılımlı yerel sunucularda çalışır.', 'error', 3800); return; }
+  if (type === 'mod' && !s.supports_mods) { toast('Sunucu modları için sunucuyu Fabric olarak ayarla.', 'error', 3800); return; }
+  S.serverContent = serverId;
+  if (type === 'plugin') S.pluginServer = serverId;
+  S.contentType = type;
   S.content = null; S.contentLoading = null; S.instFilter = '';
-  if (!['home', 'mods', 'servers', 'versions', 'downloads'].includes(S.view)) S.view = 'mods';
   closeModal();
   setView('mods');
 }
+function openServerPlugins(serverId) { openServerContent(serverId, 'plugin'); }

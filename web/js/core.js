@@ -154,12 +154,13 @@ const S = {
   versions: null, versionsLoading: false, versionsError: null, latest: null,
   modsData: null,
   contentType: 'mod', content: null, contentLoading: null,
-  pluginServer: null,
+  pluginServer: null, serverContent: null,
   worlds: null, shots: null, logs: null, shotUploading: false,
   skinUploading: false,
   panelTab: 'mods', panelFilter: '',
   instFilter: '',
   serverModal: null, serverForm: null, srvPollBusy: false, srvPrevState: {},
+  serverPings: {}, srvPingBusy: {},
   versionsFilter: 'all', versionsQuery: '', versionsLimit: 1000,
   jobs: [], knownJobs: new Set(), jobPrev: {}, openLogs: new Set(),
   dockHidden: false,
@@ -376,18 +377,49 @@ function contentTypeMeta(type) {
 function pluginServers() {
   return (S.boot && S.boot.servers ? S.boot.servers : []).filter((s) => s.local && s.plugin_capable);
 }
+const SERVER_CONTENT_TYPES = ['mod', 'plugin', 'datapack'];
+/* Belirli bir içerik türünü kabul eden yerel sunucular. */
+function contentServers(type) {
+  const list = (S.boot && S.boot.servers ? S.boot.servers : []).filter((s) => s.local);
+  if (type === 'plugin') return list.filter((s) => s.plugin_capable);
+  if (type === 'mod') return list.filter((s) => s.supports_mods);
+  if (type === 'datapack') return list;
+  return [];
+}
 function effectivePluginServer() {
   const list = pluginServers();
   if (!list.length) return '';
   if (S.pluginServer && list.some((s) => s.id === S.pluginServer)) return S.pluginServer;
   return list[0].id;
 }
+/* Sunucu hedefli içerik türünde seçili/geçerli sunucu kimliği.
+   plugin her zaman sunucu hedeflidir; mod ve datapack yalnızca S.serverContent
+   seçiliyken (Sunucular sayfasından girildiyse) sunucuya kurulur. */
+function effectiveContentServer(type) {
+  type = type || S.contentType;
+  if (type === 'plugin') return effectivePluginServer();
+  if (type !== 'mod' && type !== 'datapack') return '';
+  const list = contentServers(type);
+  if (!list.length) return '';
+  if (S.serverContent && list.some((s) => s.id === S.serverContent)) return S.serverContent;
+  return '';
+}
+function contentServerMode(type) {
+  type = type || S.contentType;
+  if (type === 'plugin') return true;
+  if (type !== 'mod' && type !== 'datapack') return false;
+  return !!effectiveContentServer(type);
+}
+function effectiveContentServerInfo(type) {
+  const id = effectiveContentServer(type);
+  return id ? srvById(id) : null;
+}
 function contentKey(type, instId, serverId) {
-  return type === 'plugin' ? ('plugin|srv:' + (serverId || '')) : (type + '|inst:' + (instId || ''));
+  return serverId ? (type + '|srv:' + serverId) : (type + '|inst:' + (instId || ''));
 }
 function currentContentKey() {
   const type = S.contentType;
-  if (type === 'plugin') return contentKey('plugin', '', effectivePluginServer());
+  if (contentServerMode(type)) return contentKey(type, '', effectiveContentServer(type));
   const inst = curInst();
   return contentKey(type, inst ? inst.id : '', '');
 }
@@ -399,10 +431,11 @@ function currentContentData() {
 async function loadContent(force = false) {
   const type = S.contentType;
   const inst = curInst();
-  const srvId = type === 'plugin' ? effectivePluginServer() : '';
-  if (type !== 'plugin' && !inst) { S.content = null; S.contentLoading = null; return; }
-  if (type === 'plugin' && !srvId) { S.content = null; S.contentLoading = null; return; }
-  const key = contentKey(type, type === 'plugin' ? '' : inst.id, srvId);
+  const serverMode = contentServerMode(type);
+  const srvId = serverMode ? effectiveContentServer(type) : '';
+  if (!serverMode && !inst) { S.content = null; S.contentLoading = null; return; }
+  if (serverMode && !srvId) { S.content = null; S.contentLoading = null; return; }
+  const key = contentKey(type, serverMode ? '' : inst.id, srvId);
   if (type === 'modpack') {
     // Mod paketleri kurulu liste tutmaz: her kurulum kendi yükleyicisiyle yeni bir örnek açar.
     if (!force && S.content && S.content._key === key) return;
@@ -414,7 +447,7 @@ async function loadContent(force = false) {
   if (!force && S.content && S.content._key === key) return;
   S.contentLoading = key;
   if (S.view === 'mods') renderView();
-  const qs = 'type=' + encodeURIComponent(type) + (type === 'plugin'
+  const qs = 'type=' + encodeURIComponent(type) + (serverMode
     ? '&server=' + encodeURIComponent(srvId)
     : '&instance=' + encodeURIComponent(inst.id));
   try {
@@ -422,7 +455,7 @@ async function loadContent(force = false) {
     if (currentContentKey() !== key) return;
     S.content = Object.assign({}, d, { _key: key });
     S.contentLoading = null;
-    if (type === 'mod' && inst) {
+    if (type === 'mod' && inst && !serverMode) {
       S.modsData = Object.assign({}, d, { instance_id: inst.id, mods: d.items || [] });
     }
   } catch (e) {
@@ -465,13 +498,14 @@ async function reloadContentAfterJob(j) {
   }
   if (S.contentType === type) {
     const inst = curInst();
-    const match = type === 'plugin'
-      ? (S.content && S.content._key === contentKey('plugin', '', res.server_id || S.pluginServer))
+    const srvMode = contentServerMode(type);
+    const match = srvMode
+      ? (S.content && S.content._key === contentKey(type, '', res.server_id || effectiveContentServer(type)))
       : (inst && (!res.instance_id || res.instance_id === inst.id));
     if (match || !S.content) await loadContent(true);
     else if (S.view === 'mods') { S.content = null; await loadContent(true); }
   }
-  if (type === 'mod') await loadModsData(true);
+  if (type === 'mod' && !(res && res.server_id)) await loadModsData(true);
   if (S.modalKind === 'modbrowser' && S.modBrowser && S.modBrowser.type === S.contentType) await loadContent(true);
 }
 
@@ -480,7 +514,8 @@ async function uploadContentFile(file) {
   const type = S.contentType;
   const meta = contentTypeMeta(type);
   const inst = curInst();
-  const srvId = type === 'plugin' ? effectivePluginServer() : '';
+  const serverMode = contentServerMode(type);
+  const srvId = serverMode ? effectiveContentServer(type) : '';
   const lower = String(file.name || '').toLowerCase();
   if (type === 'modpack') {
     if (!inst) { toast('Mod paketi kurmak için önce bir örnek oluştur.', 'info', 3000); openCreateInstance({ loader: 'fabric' }); return; }
@@ -488,14 +523,20 @@ async function uploadContentFile(file) {
   } else {
     const okExt = (type === 'mod' || type === 'plugin') ? lower.endsWith('.jar') : lower.endsWith('.zip');
     if (!okExt) { toast(meta.label + ' için ' + meta.accept + ' uzantılı bir dosya seç.', 'error', 3800); return; }
-    if (type !== 'plugin' && !inst) { toast('Önce bir örnek oluştur.', 'info', 2600); return; }
-    if (type === 'plugin' && !srvId) { toast('Eklenti yüklemek için Paper yazılımlı bir yerel sunucu gerekir.', 'error', 3600); return; }
-    if (type === 'mod' && inst && !inst.supports_mods) { toast('Bu örnek Vanilla; mod yüklemek için Fabric/Forge örneği gerekir.', 'error', 3600); return; }
+    if (serverMode) {
+      if (!srvId) {
+        toast(type === 'plugin' ? 'Eklenti yüklemek için Paper yazılımlı bir yerel sunucu gerekir.' : 'Bu içerik için uygun bir yerel sunucu bulunamadı.', 'error', 3800);
+        return;
+      }
+    } else {
+      if (!inst) { toast('Önce bir örnek oluştur.', 'info', 2600); return; }
+      if (type === 'mod' && !inst.supports_mods) { toast('Bu örnek Vanilla; mod yüklemek için Fabric/Forge örneği gerekir.', 'error', 3600); return; }
+    }
   }
   const q = new URLSearchParams();
   q.set('type', type);
   q.set('filename', file.name || ('dosya' + meta.accept));
-  if (type === 'plugin') q.set('server', srvId); else q.set('instance', inst.id);
+  if (serverMode) q.set('server', srvId); else q.set('instance', inst.id);
   const btn = document.getElementById('contentUploadBtn');
   const old = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Yükleniyor...'; }
@@ -507,7 +548,7 @@ async function uploadContentFile(file) {
       setTimeout(pollJobs, 150);
     } else {
       notify((res.name || res.filename || meta.label) + ' yüklendi.', 'success', 2600);
-      if (res.restart_required) notify('Eklenti yüklendi. Değişikliğin etkili olması için sunucuyu yeniden başlat.', 'info', 5200);
+      if (res.restart_required) notify((res.name || res.filename || meta.label) + ' yüklendi. Değişikliğin etkili olması için sunucuyu yeniden başlat.', 'info', 5200);
       await refreshBoot(false);
       if (type === 'mod') await loadModsData(true);
       await loadContent(true);
@@ -524,14 +565,15 @@ async function removeContentFile(filename) {
   const type = S.contentType;
   const meta = contentTypeMeta(type);
   const inst = curInst();
+  const serverMode = contentServerMode(type);
   const body = { type, filename };
-  if (type === 'plugin') body.server = effectivePluginServer(); else body.instance = inst ? inst.id : '';
+  if (serverMode) body.server = effectiveContentServer(type); else body.instance = inst ? inst.id : '';
   try {
     const res = await api('/api/content/remove', { body });
     notify(meta.label + ' kaldırıldı: ' + filename, 'success', 2400);
     if (res && res.restart_required) notify('Değişikliğin etkili olması için sunucuyu yeniden başlat.', 'info', 4600);
     await refreshBoot(false);
-    if (type === 'mod') { S.modsData = null; await loadModsData(true); maybeLoadSuggestions(); }
+    if (type === 'mod' && !serverMode) { S.modsData = null; await loadModsData(true); maybeLoadSuggestions(); }
     await loadContent(true);
     if (S.view !== 'downloads') renderView();
   } catch (e) { toast(e.message, 'error'); }
@@ -634,6 +676,7 @@ async function pollServerStatus(force = false) {
       const before = prev[s.id];
       if (s.local && before && before !== s.state) {
         stateChanged = true;
+        delete S.serverPings[s.id];
         if ((before === 'running' || before === 'stopping') && s.state === 'stopped' && before === 'running') {
           toast((s.name || 'Sunucu') + ' kapandı' + (s.exit_code != null ? ' (çıkış kodu ' + s.exit_code + ')' : '') +
             (s.last_log ? ' — ' + String(s.last_log).slice(0, 120) : ''), 'info', 5400);
@@ -645,8 +688,49 @@ async function pollServerStatus(force = false) {
     if (S.view === 'servers') applyServerStatusToDom();
     else if (S.view === 'home' && S.panelTab === 'servers' && stateChanged) renderView();
     if (typeof updateServerConsoleState === 'function') updateServerConsoleState();
+    if (S.view === 'servers' || S.modalKind === 'servermodal') refreshVisibleServerPings();
   } catch (e) { /* sessiz */ }
   finally { S.srvPollBusy = false; }
+}
+
+/* ------------------------------------------------ canlı sunucu ping bilgisi */
+function serverPing(s) {
+  return (s && S.serverPings[s.id]) || null;
+}
+function serverPingsToRefresh() {
+  if (!S.boot) return [];
+  const ids = [];
+  for (const s of (S.boot.servers || [])) {
+    if (!s.local || s.state === 'running') ids.push(s.id);
+  }
+  return ids;
+}
+function refreshVisibleServerPings(force = false) {
+  if (S.view !== 'servers' && S.modalKind !== 'servermodal') return;
+  refreshServerPings(serverPingsToRefresh(), force);
+}
+async function refreshServerPings(ids, force = false) {
+  if (!ids || !ids.length) return;
+  const now = Date.now();
+  const queue = [];
+  for (const id of ids) {
+    if (S.srvPingBusy[id]) continue;
+    const cur = S.serverPings[id];
+    if (!force && cur && now - (cur._at || 0) < 15000) continue;
+    queue.push(id);
+  }
+  if (!queue.length) return;
+  await Promise.all(queue.map(async (id) => {
+    S.srvPingBusy[id] = true;
+    try {
+      const d = await api('/api/servers/ping?id=' + encodeURIComponent(id) + (force ? '&force=1' : ''));
+      if (d && d.ping) {
+        S.serverPings[id] = Object.assign({ _at: Date.now() }, d.ping);
+        if (typeof applyServerPingsToDom === 'function') applyServerPingsToDom();
+      }
+    } catch (e) { /* sessiz */ }
+    finally { delete S.srvPingBusy[id]; }
+  }));
 }
 
 async function loadWorlds(force = false) {
@@ -853,7 +937,7 @@ function setView(view, initial = false) {
     loadContent();
     if (S.contentType === 'mod') maybeLoadSuggestions();
   }
-  if (view === 'servers') pollServerStatus();
+  if (view === 'servers') { pollServerStatus(); refreshServerPings(serverPingsToRefresh(), true); }
   if (view === 'downloads') loadStorage(true);
   if (!initial) {
     const v2 = document.getElementById('view'); if (v2) v2.scrollTop = 0;
@@ -893,10 +977,16 @@ async function verPlay(version) {
 async function startContentInstall(projectId, versionId, btnEl, opts = {}) {
   const type = (opts.type && CONTENT_TYPE_META[opts.type]) ? opts.type : (S.contentType || 'mod');
   const meta = contentTypeMeta(type);
+  const serverMode = !opts.instance && contentServerMode(type);
   const body = { type, project_id: projectId, version_id: versionId || null };
-  if (type === 'plugin') {
-    const srvId = opts.server || effectivePluginServer();
-    if (!srvId) { toast('Eklentiler için önce Paper yazılımlı bir yerel sunucu oluştur.', 'error', 4200); return; }
+  if (serverMode) {
+    const srvId = opts.server || effectiveContentServer(type);
+    if (!srvId) {
+      if (type === 'plugin') toast('Eklentiler için önce Paper yazılımlı bir yerel sunucu oluştur.', 'error', 4200);
+      else if (type === 'mod') toast('Sunucu modları için Fabric yazılımlı bir yerel sunucu gerekir.', 'error', 4200);
+      else toast('Hedef sunucu bulunamadı.', 'error', 3800);
+      return;
+    }
     body.server = srvId;
   } else {
     const inst = curInst();
@@ -926,7 +1016,8 @@ async function startContentInstall(projectId, versionId, btnEl, opts = {}) {
   }
 }
 function startModInstall(projectId, versionId, btnEl) {
-  return startContentInstall(projectId, versionId, btnEl, { type: 'mod' });
+  // Ana sayfadaki öneriler her zaman seçili örneğe kurulur (sunucu hedefi kullanılmaz).
+  return startContentInstall(projectId, versionId, btnEl, { type: 'mod', instance: true });
 }
 
 /* --------------------------------------------------------------- işler */
@@ -1023,7 +1114,7 @@ function handleJobFinished(j) {
       } else {
         const list = names.length ? (names.length > 3 ? names.slice(0, 3).join(', ') + ' +' + (names.length - 3) : names.join(', ')) : label;
         notify(list + ' kuruldu.', 'success');
-        if (res.restart_required) toast('Eklenti kuruldu. Değişikliğin etkili olması için sunucuyu yeniden başlat.', 'info', 5400);
+        if (res.restart_required) toast(label + ' kuruldu. Değişikliğin etkili olması için sunucuyu yeniden başlat.', 'info', 5400);
       }
     } else if (j.status === 'error') {
       toast(label + ' kurulamadı: ' + (j.error || j.message || 'bilinmeyen hata'), 'error', 5600);

@@ -37,6 +37,7 @@ async function selectInstance(id) {
   try {
     await api('/api/instances/select', { body: { id } });
     resetInstanceData();
+    S.serverContent = null;
     await refreshBoot(false);
     loadModsData();
     if (S.view === 'home') {
@@ -63,7 +64,7 @@ async function openFolder(target, instance, extra = {}) {
 
 /* ------------------------------------------------------ dosya seçiciler */
 function pickContentFile() {
-  if (S.contentType === 'mod' && curInst() && !curInst().supports_mods) {
+  if (S.contentType === 'mod' && !contentServerMode('mod') && curInst() && !curInst().supports_mods) {
     toast('Bu örnek Vanilla; mod yüklemek için Fabric/Forge/Quilt/NeoForge örneği gerekir.', 'error', 3800);
     return;
   }
@@ -243,7 +244,9 @@ function handleAction(action, el, ev) {
       openCreateInstance({ loader: ds.loader || 'fabric', version: inst ? inst.version : undefined, name: '' });
       return;
     }
-    case 'goto-view': setView(ds.view); return;
+    case 'goto-view':
+      if (ds.view === 'mods') S.serverContent = null;
+      setView(ds.view); return;
     case 'edit-instance': closeCtxMenu(); openEditInstance(); return;
     case 'open-inst-menu': ev.stopPropagation(); openInstanceMenu(el); return;
     case 'inst-select': selectInstance(ds.id); return;
@@ -257,12 +260,12 @@ function handleAction(action, el, ev) {
       return;
     }
     case 'join-server': launchCurrent(ds.address); return;
-    case 'open-mod-browser': openModBrowser({ type: ds.type || S.contentType }); return;
+    case 'open-mod-browser': openModBrowser({ type: ds.type || S.contentType, server: ds.server || '', context: true }); return;
     case 'open-folder': openFolder(ds.target, ds.instance || null); return;
     case 'open-content-folder': {
       const ctype = ds.type || S.contentType;
       const extra = { type: ctype };
-      if (ctype === 'plugin') extra.server = effectivePluginServer();
+      if (contentServerMode(ctype)) extra.server = effectiveContentServer(ctype);
       openFolder('content', null, extra);
       return;
     }
@@ -290,6 +293,22 @@ function handleAction(action, el, ev) {
 
     /* --- içerik sayfası */
     case 'content-type': closeCtxMenu(); setContentType(ds.type); return;
+    case 'content-target-instance': {
+      S.serverContent = null;
+      S.content = null; S.contentLoading = null; S.instFilter = '';
+      renderView();
+      loadContent();
+      return;
+    }
+    case 'content-target-server': {
+      const sid = ds.id || '';
+      if (!sid || !srvById(sid)) { toast('Hedef sunucu bulunamadı.', 'error', 3600); return; }
+      S.serverContent = sid;
+      S.content = null; S.contentLoading = null; S.instFilter = '';
+      renderView();
+      loadContent();
+      return;
+    }
     case 'reload-content': loadContent(true); return;
     case 'content-upload': pickContentFile(); return;
     case 'content-remove': {
@@ -351,7 +370,8 @@ function handleAction(action, el, ev) {
     case 'srv-start': serverStart(ds.id); return;
     case 'srv-stop': serverStop(ds.id); return;
     case 'srv-console': openServerConsole(ds.id); return;
-    case 'srv-plugins': openServerPlugins(ds.id); return;
+    case 'srv-plugins': openServerContent(ds.id, 'plugin'); return;
+    case 'srv-content': openServerContent(ds.id, ds.type || 'plugin'); return;
     case 'srv-delete': serverDelete(ds.id); return;
     case 'srv-cmd-send': sendServerCommand(); return;
     case 'srv-log-refresh': loadServerLog(true); return;
@@ -544,10 +564,11 @@ function handleChange(el) {
       const filename = ds.file;
       const want = el.checked;
       const inst = curInst();
+      const serverMode = contentServerMode(type);
       const body = { type, filename };
-      if (type === 'plugin') {
-        const sid = effectivePluginServer();
-        if (!sid) { el.checked = !want; toast('Eklenti sunucusu bulunamadı.', 'error'); return; }
+      if (serverMode) {
+        const sid = effectiveContentServer(type);
+        if (!sid) { el.checked = !want; toast(type === 'plugin' ? 'Eklenti sunucusu bulunamadı.' : 'Hedef sunucu bulunamadı.', 'error'); return; }
         body.server = sid;
       } else {
         if (!inst) { el.checked = !want; return; }
@@ -560,7 +581,7 @@ function handleChange(el) {
             const item = (c.items || []).find((x) => x.filename === filename);
             if (item) item.enabled = !!d.enabled;
           }
-          if (type === 'mod' && S.modsData && inst && S.modsData.instance_id === inst.id) {
+          if (type === 'mod' && !serverMode && S.modsData && inst && S.modsData.instance_id === inst.id) {
             const mi = (S.modsData.mods || []).find((x) => x.filename === filename);
             if (mi) mi.enabled = !!d.enabled;
           }
@@ -573,8 +594,18 @@ function handleChange(el) {
         .catch((e) => { el.checked = !want; toast(e.message, 'error'); });
       return;
     }
+    case 'server-content-select': {
+      const type = S.contentType;
+      S.serverContent = el.value || null;
+      if (type === 'plugin') S.pluginServer = S.serverContent;
+      S.content = null; S.contentLoading = null; S.instFilter = '';
+      renderView();
+      loadContent();
+      return;
+    }
     case 'plugin-server-select': {
       S.pluginServer = el.value || null;
+      S.serverContent = el.value || null;
       S.content = null; S.contentLoading = null; S.instFilter = '';
       if (S.contentType !== 'plugin') S.contentType = 'plugin';
       renderView();
@@ -860,7 +891,12 @@ function bindEvents() {
     const viewBtn = t.closest('[data-view]');
     if (viewBtn && !t.closest('[data-action]')) {
       const v = viewBtn.dataset.view;
-      if (['home', 'mods', 'servers', 'versions', 'downloads'].includes(v)) { closeCtxMenu(); setView(v); return; }
+      if (['home', 'mods', 'servers', 'versions', 'downloads'].includes(v)) {
+        closeCtxMenu();
+        if (v === 'mods') S.serverContent = null;
+        setView(v);
+        return;
+      }
     }
     const actEl = t.closest('[data-action]');
     if (actEl && !actEl.disabled) {
