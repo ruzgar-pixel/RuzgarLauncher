@@ -199,6 +199,7 @@ async function doAuthSubmit() {
     renderView();
     if (S.view === 'home') { loadWorlds(); loadShots(); }
     notify((mode === 'signup' ? 'Hesap oluşturuldu. Hoş geldin, ' : 'Giriş yapıldı. Hoş geldin, ') + d.auth.username + '!', 'success', 3800);
+    maybeShowUpdatePopup();
   } catch (e) {
     S.authBusy = false;
     S.authError = e.message || 'İşlem yapılamadı. Tekrar dene.';
@@ -267,7 +268,10 @@ async function doUpdateCheck() {
       setTimeout(() => { clearInterval(t); resolve(); }, 20000);
     });
     const u = S.updateInfo;
-    if (u && u.update_available) notify('Yeni sürüm mevcut: v' + u.latest, 'success', 3600);
+    if (u && u.update_available) {
+      S.updatePopupShown = u.latest || S.updatePopupShown;
+      notify('Yeni sürüm mevcut: v' + u.latest, 'success', 3600);
+    }
     else if (u && u.configured && !u.error) notify(u.message || 'Güncelsin!', 'info', 2800);
     else if (u && u.error) toast(u.message || 'Güncelleme kontrol edilemedi.', 'error', 3800);
   } catch (e) { /* sessiz */ }
@@ -434,6 +438,8 @@ function handleAction(action, el, ev) {
     case 'srv-console': openServerConsole(ds.id); return;
     case 'srv-plugins': openServerContent(ds.id, 'plugin'); return;
     case 'srv-content': openServerContent(ds.id, ds.type || 'plugin'); return;
+    case 'srv-add-mod': openServerModGuide(ds.id); return;
+    case 'srv-convert-fabric': serverConvertToFabric(ds.id); return;
     case 'srv-delete': serverDelete(ds.id); return;
     case 'srv-cmd-send': sendServerCommand(); return;
     case 'srv-log-refresh': loadServerLog(true); return;
@@ -484,6 +490,19 @@ function handleAction(action, el, ev) {
     case 'update-start': startUpdateDownload(ds.asset || null); return;
     case 'update-install': installUpdateNow().then((r) => { if (r && r.ok) closeModal(); }); return;
     case 'update-later': S.updateBannerClosed = true; updateBannerHide(); return;
+    case 'update-popup-later': closeModal(); return;
+    case 'update-wait-open': S.updateWaitDismissed = null; openUpdateWaitModal(); return;
+    case 'update-wait-hide': if (S.updateJobId) S.updateWaitDismissed = S.updateJobId; closeModal(); return;
+    case 'update-wait-close': closeModal(); return;
+    case 'update-wait-cancel': if (ds.id) cancelJob(ds.id); return;
+    case 'update-website':
+      api('/api/update/open', { body: { target: 'website' } })
+        .then((r) => {
+          notify('İndirme sayfası tarayıcıda açıldı' + (r && r.url ? ': ' + r.url : ''), 'info', 4600);
+          if (S.modalKind === 'updatepopup') closeModal();
+        })
+        .catch((e) => toast(e.message, 'error'));
+      return;
     case 'update-open': api('/api/update/open', { body: {} }).catch((e) => toast(e.message, 'error')); return;
     case 'set-ram': {
       const ram = ds.ram;
@@ -867,7 +886,11 @@ function handleKey(ev) {
   if (key === 'Escape') {
     const ctx = document.getElementById('ctxMenu');
     if (ctx && !ctx.classList.contains('hidden')) { closeCtxMenu(); return; }
-    if (S.modalKind) { ev.preventDefault(); closeModal(); return; }
+    if (S.modalKind) {
+      ev.preventDefault();
+      if (S.modalKind === 'updatewait' && updateJobActive()) return;
+      closeModal(); return;
+    }
     return;
   }
   if (key === 'Enter' && ev.target && ev.target.tagName === 'INPUT') {
@@ -950,7 +973,10 @@ function bindEvents() {
   document.addEventListener('click', (ev) => {
     const t = ev.target;
     if (!(t instanceof Element)) return;
-    if (t.matches('[data-modal-backdrop]')) { closeModal(); return; }
+    if (t.matches('[data-modal-backdrop]')) {
+      if (S.modalKind === 'updatewait' && updateJobActive()) return;
+      closeModal(); return;
+    }
     const ctx = document.getElementById('ctxMenu');
     if (ctx && !ctx.classList.contains('hidden') && !t.closest('#ctxMenu') && !t.closest('[data-action="open-inst-menu"]')) closeCtxMenu();
     if (t.closest('#sideAdd')) { closeModal(); openCreateInstance(); return; }

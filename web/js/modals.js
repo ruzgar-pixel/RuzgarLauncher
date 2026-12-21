@@ -45,11 +45,16 @@ function closeModal() {
   S.confirmCb = null;
   if (kind === 'edit') S.editForm = null;
   if (kind === 'servermodal') { S.serverModal = null; S.serverForm = null; }
+  if (kind === 'updatewait' && S.updateJobId) S.updateWaitDismissed = S.updateJobId;
   if (kind === 'modbrowser') {
     // Tarayıcıdan kurulum yapıldıysa içerik listesi ve mod önerileri tazelenir.
     if (S.contentType === 'mod') loadModsData(true);
     if (typeof loadContent === 'function') loadContent(true);
     if (viewIs('mods') && S.contentType === 'mod') maybeLoadSuggestions();
+  }
+  // Yeni sürüm penceresi başka bir pencerenin (ör. ayarlar) kapanmasını bekliyorsa şimdi göster.
+  if (kind !== 'updatepopup' && kind !== 'updatewait' && typeof maybeShowUpdatePopup === 'function') {
+    setTimeout(() => { maybeShowUpdatePopup(); }, 260);
   }
 }
 function openModalShell(opts) {

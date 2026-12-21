@@ -895,6 +895,91 @@ body[data-theme] .dot { flex: none; }
 .update-banner .ub-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .update-banner .ub-progress { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--accent); font-weight: 600; }
 
+/* ------------------------------------------------- guncelleme acilis penceresi */
+.update-popup .modal-head { align-items: flex-start; gap: 14px; padding-bottom: 10px; }
+.update-popup .modal-title { font-size: 22px; line-height: 1.2; }
+.update-popup .modal-close { margin-left: 0; }
+.upd-pop-ic {
+  width: 46px; height: 46px; flex: none; border-radius: 15px; display: grid; place-items: center;
+  color: var(--accent); background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.2), rgba(124, 58, 237, 0.28));
+  border: 1px solid rgba(var(--accent-rgb), 0.38); box-shadow: 0 0 26px rgba(var(--accent-rgb), 0.18);
+}
+.upd-pop-lead {
+  display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border-radius: 13px;
+  background: rgba(var(--accent-rgb), 0.07); border: 1px solid rgba(var(--accent-rgb), 0.22);
+  font-size: 13px; line-height: 1.55; color: #e9e4ff;
+}
+.upd-pop-lead .ic { color: var(--accent); flex: none; margin-top: 2px; }
+.upd-notes { margin-top: 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); overflow: hidden; }
+.upd-notes-h { display: flex; align-items: center; gap: 7px; padding: 9px 13px; font-size: 12px; font-weight: 700; color: #e9e4ff; border-bottom: 1px solid var(--line); }
+.upd-notes-h .ic { color: var(--accent); }
+.upd-notes-body {
+  padding: 10px 13px 12px; max-height: 190px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+  font-size: 12.5px; line-height: 1.6; color: #cfc7e8; user-select: text;
+}
+.upd-pop-safe { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.upd-pop-safe .ic { color: var(--good); flex: none; margin-top: 1px; }
+.upd-pop-foot { flex-wrap: wrap; }
+@media (max-width: 560px) { .upd-pop-foot .btn { flex: 1 1 auto; justify-content: center; } }
+
+/* ------------------------------------------------- guncelleme bekleme ekrani */
+.update-wait .modal-head { align-items: flex-start; gap: 14px; padding-bottom: 10px; }
+.update-wait .modal-title { font-size: 22px; line-height: 1.2; }
+.uw-head-ic {
+  width: 46px; height: 46px; flex: none; border-radius: 15px; display: grid; place-items: center;
+  color: var(--accent); background: rgba(var(--accent-rgb), 0.14); border: 1px solid rgba(var(--accent-rgb), 0.35);
+}
+.uw-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.uw-file { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; }
+.uw-file-ic {
+  width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center;
+  color: var(--accent); background: rgba(var(--accent-rgb), 0.1); border: 1px solid rgba(var(--accent-rgb), 0.22);
+}
+.uw-file-name { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uw-file-sub { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uw-pct { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--accent); flex: none; min-width: 62px; text-align: right; display: inline-flex; justify-content: flex-end; }
+.uw-progress { height: 11px; border-radius: 99px; }
+.uw-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
+.uw-stat { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 13px; background: rgba(255, 255, 255, 0.028); border: 1px solid var(--line); min-width: 0; }
+.uw-stat-l { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.uw-stat-l .ic { color: var(--accent); }
+.uw-stat-v { font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uw-note { display: flex; align-items: flex-start; gap: 8px; margin-top: 13px; font-size: 11.5px; line-height: 1.55; color: var(--dim); }
+.uw-note .ic { color: var(--accent); flex: none; margin-top: 1px; }
+.uw-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 6px 4px 2px; }
+.uw-big-ic { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; margin-bottom: 2px; }
+.uw-big-ic.ok { color: var(--good); background: rgba(52, 211, 153, 0.11); border: 1px solid rgba(52, 211, 153, 0.3); box-shadow: 0 0 30px rgba(52, 211, 153, 0.14); }
+.uw-big-ic.warn { color: var(--warn); background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); }
+.uw-big-ic.bad { color: var(--bad); background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); }
+.uw-done-h { font-size: 18px; font-weight: 800; }
+.uw-done-p { font-size: 13px; line-height: 1.6; color: var(--muted); max-width: 440px; }
+.uw-done-p b { color: var(--text); }
+.uw-time-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+.uw-time-row span { display: inline-flex; align-items: center; gap: 6px; }
+.uw-time-row b { color: var(--text); }
+.uw-time-row .ic { color: var(--accent); }
+.uw-path { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.update-wait .modal-foot { flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .uw-stats { grid-template-columns: 1fr; }
+  .update-wait .modal-foot .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ------------------------------------------------- sunucuya mod ekleme rehberi */
+.mod-guide-opts { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.mod-guide-opt {
+  display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border-radius: 15px;
+  background: rgba(255, 255, 255, 0.026); border: 1px solid var(--line);
+}
+.mod-guide-opt:hover { border-color: rgba(var(--accent-rgb), 0.3); }
+.mgo-ic {
+  width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center;
+  color: var(--accent); background: rgba(var(--accent-rgb), 0.1); border: 1px solid rgba(var(--accent-rgb), 0.24);
+}
+.mgo-info { flex: 1; min-width: 0; }
+.mgo-title { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13.5px; font-weight: 700; color: var(--text); }
+.mgo-desc { margin-top: 4px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+
 /* ------------------------------------------------------------- oturum (giris / kayit) */
 .auth-screen {
   position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;

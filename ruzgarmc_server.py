@@ -33,6 +33,8 @@ import ruzgarmc_mods as mods
 
 VERSION = engine.VERSION
 UPDATE_REPO_FALLBACK = "https://github.com/ruzgar-pixel/RuzgarLauncher"
+UPDATE_WEBSITE = "https://ruzgar-pixel.github.io/RuzgarLauncher/#indir"
+UPDATE_OFFICIAL_REPO = "ruzgar-pixel/ruzgarlauncher"
 
 _SRV_COLOR_RE = re.compile("\u00a7.")
 _SRV_HOST_RE = re.compile(
@@ -2688,7 +2690,9 @@ class App:
         repo, repo_url = self._update_repo()
         if not repo:
             return {"configured": False, "current": VERSION, "update_available": False,
+                    "website": UPDATE_WEBSITE,
                     "message": "GitHub deposu ayarlı değil. Ayarlar → Güncellemeler bölümünden depo adresini gir."}
+        official = repo.lower() == UPDATE_OFFICIAL_REPO
         try:
             req = Request("https://api.github.com/repos/%s/releases/latest" % repo,
                           headers={"User-Agent": engine.USER_AGENT, "Accept": "application/vnd.github+json"})
@@ -2697,6 +2701,7 @@ class App:
         except Exception as e:  # noqa: BLE001
             out = {"configured": True, "current": VERSION, "update_available": False,
                    "error": str(e), "url": repo_url.rstrip("/") + "/releases",
+                   "website": UPDATE_WEBSITE if official else (repo_url.rstrip("/") + "/releases"),
                    "message": "Güncelleme kontrol edilemedi: %s" % e}
             self._update_cache = (now - 540, out)  # hataları kısa süre önbelleğe al
             return out
@@ -2734,6 +2739,7 @@ class App:
             "latest": tag or None,
             "update_available": newer,
             "url": html_url,
+            "website": UPDATE_WEBSITE if official else html_url,
             "name": data.get("name") or tag,
             "notes": data.get("body") or "",
             "published_at": data.get("published_at"),
@@ -2862,14 +2868,17 @@ class App:
         return {"ok": True, "installer": target.name, "quitting": True,
                 "message": "Kurulum başlatılıyor; RuzgarMC kapanacak."}
 
-    def open_update_page(self):
+    def open_update_page(self, target="releases"):
         u = self.update_check()
-        url = u.get("url") or (UPDATE_REPO_FALLBACK + "/releases")
+        if str(target or "").lower() == "website":
+            url = u.get("website") or u.get("url") or (UPDATE_REPO_FALLBACK + "/releases")
+        else:
+            url = u.get("url") or (UPDATE_REPO_FALLBACK + "/releases")
         try:
             webbrowser.open(url)
         except Exception as e:  # noqa: BLE001
             raise ApiError("Sürüm sayfası açılamadı: %s" % e, 500)
-        return {"ok": True, "url": url}
+        return {"ok": True, "url": url, "target": "website" if str(target or "").lower() == "website" else "releases"}
 
 
 # --------------------------------------------------------------- Handler
@@ -3472,7 +3481,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(app.install_update(body.get("path")))
             return
         if path == "/api/update/open":
-            self._json(app.open_update_page())
+            self._json(app.open_update_page(body.get("target")))
             return
         if path == "/api/skin/remove":
             self._json(app.remove_skin())

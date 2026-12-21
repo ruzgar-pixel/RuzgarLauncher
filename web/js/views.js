@@ -487,8 +487,11 @@ function serverActionsHtml(s) {
   } else {
     primary = '<button class="btn primary sm" data-action="srv-start" data-id="' + escId + '">' + ic('play', 13) + ' Başlat</button>';
   }
-  const contentBtns =
-    (s.supports_mods ? '<button class="btn ghost sm" data-action="srv-content" data-type="mod" data-id="' + escId + '" title="Sunucu modlarını Modrinth\'ten kur, etkinleştir veya kaldır">' + ic('puzzle', 14) + ' Modlar</button>' : '') +
+  const addModBtn = '<button class="btn soft sm" data-action="srv-add-mod" data-id="' + escId + '" title="' +
+    (s.supports_mods ? 'Bu Fabric sunucuya Modrinth\'ten mod ekle' : 'Vanilla ve Paper mod yükleyemez; Fabric\'e geçerek mod ekleyebilirsin') + '">' +
+    ic('plus', 14) + ' Mod Ekle</button>';
+  const contentBtns = addModBtn +
+    (s.supports_mods ? '<button class="btn ghost sm" data-action="srv-content" data-type="mod" data-id="' + escId + '" title="Sunucu modlarını listele, etkinleştir veya kaldır">' + ic('puzzle', 14) + ' Modlar</button>' : '') +
     (s.plugin_capable ? '<button class="btn ghost sm" data-action="srv-content" data-type="plugin" data-id="' + escId + '" title="Sunucu eklentilerini Modrinth\'ten kur, etkinleştir veya kaldır">' + ic('puzzle', 14) + ' Eklentiler</button>' : '') +
     '<button class="btn ghost sm" data-action="srv-content" data-type="datapack" data-id="' + escId + '" title="Sunucunun dünyasına veri paketi kur">' + ic('database', 14) + ' Veri Paketi</button>';
   return primary +
@@ -647,7 +650,7 @@ function renderServers() {
   const remotes = servers.filter((s) => !s.local);
   const inst = curInst();
   const head = '<div class="page-head"><div><h1 class="page-title">Sunucular</h1>' +
-    '<p class="page-sub">Kendi Minecraft sunucunu bu bilgisayarda kurup yönet (Vanilla, Paper veya Fabric) ya da uzak sunucu adreslerini kaydet.</p></div>' +
+    '<p class="page-sub">Kendi Minecraft sunucunu bu bilgisayarda kurup yönet (Vanilla, Paper veya Fabric), mod ya da eklenti ekle; istersen uzak sunucu adreslerini kaydet.</p></div>' +
     '<div class="head-actions"><button class="btn primary" data-action="srv-new">' + ic('plus', 15) + ' Yerel sunucu oluştur</button></div></div>';
 
   const localSection = '<div class="sec-title">' + ic('server', 17) + ' Yerel sunucular <span class="badge gray">' + locals.length + '</span>' +
@@ -656,7 +659,7 @@ function renderServers() {
       ? '<div class="srv-list">' + locals.map((s) => serverCardHtml(s)).join('') + '</div>'
       : '<div class="panel"><div class="empty" style="padding:26px 18px"><div class="empty-ic">' + ic('server', 26) + '</div>' +
         '<h3 style="font-size:15px">Henüz yerel sunucu yok</h3>' +
-        '<p>Birkaç tıkla kendi sunucunu oluştur: Minecraft sürümünü, yazılımı (Vanilla / Paper / Fabric) ve portu seç. Gereken Java ve sunucu dosyaları ilk başlatmada otomatik indirilir. Paper seçersen eklenti de kurabilirsin.</p>' +
+        '<p>Birkaç tıkla kendi sunucunu oluştur: Minecraft sürümünü, yazılımı (Vanilla / Paper / Fabric) ve portu seç. Gereken Java ve sunucu dosyaları ilk başlatmada otomatik indirilir. Fabric seçersen <b>Mod Ekle</b> ile mod, Paper seçersen eklenti kurabilirsin.</p>' +
         '<button class="btn primary" data-action="srv-new">' + ic('plus', 15) + ' Yerel sunucu oluştur</button></div></div>');
 
   const remoteForm = '<div class="panel srv-remote-panel"><div class="panel-head" style="padding:14px 16px 0"><div class="panel-tabs"><span class="panel-tab active" style="cursor:default">' + ic('globe', 15) + ' Uzak sunucu ekle</span></div></div>' +
@@ -673,7 +676,8 @@ function renderServers() {
   const note = '<div style="margin-top:16px">' + noticeHtml('info',
     'Katıl butonu seçili örneği (<b>' + esc(inst ? inst.name + ' · ' + inst.version : 'örnek yok') + '</b>) doğrudan sunucuya bağlanacak şekilde başlatır. ' +
     'Modern sürümlerde Quick Play, eski sürümlerde --server parametresi kullanılır. Yerel sunucular varsayılan olarak <b>offline modda</b> (online-mode=false) oluşturulur; ' +
-    'orijinal hesap zorunluluğu için sunucu ayarlarından online modu açabilirsin. Yerel sunucu yönetimi masaüstü (Windows / macOS) sürümündedir; Android ve iOS beta sürümlerinde bu arayüz bulunmaz.') + '</div>';
+    'orijinal hesap zorunluluğu için sunucu ayarlarından online modu açabilirsin. <b>Mod ekleme:</b> her yerel sunucu kartındaki <b>Mod Ekle</b> düğmesi Fabric sunucularda Modrinth mod tarayıcısını açar; Vanilla ve Paper sunucularda mod yüklenemeyeceğini söyleyip Fabric\'e geçiş ya da yeni Fabric sunucu seçeneği sunar. ' +
+    'Yerel sunucu yönetimi masaüstü (Windows / macOS) sürümündedir; Android ve iOS beta sürümlerinde sunucu barındırma yoktur.') + '</div>';
   return head + localSection + '<div style="margin-top:18px">' + remoteForm + '</div>' + remoteSection + note;
 }
 

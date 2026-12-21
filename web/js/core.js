@@ -171,6 +171,7 @@ const S = {
   settingsSection: 'general',
   updateInfo: null, updateLoading: false,
   updateJobId: null, updateBannerClosed: false,
+  updateJobRestored: false, updateStartedAt: null, updateWaitDismissed: null, updatePopupShown: '',
   storage: null, storageLoading: false,
   suggestions: null, suggestionsKey: '', suggestionsLoading: false,
   confirmCb: null,
@@ -367,11 +368,17 @@ async function boot() {
   }
   const cfg = S.boot.config;
   const start = ['home', 'mods', 'servers', 'versions', 'downloads'].includes(cfg.start_view) ? cfg.start_view : 'home';
-  try { const uj = localStorage.getItem('rmc_update_job'); if (uj) S.updateJobId = uj; } catch (e) { /* yoksay */ }
+  try {
+    const uj = localStorage.getItem('rmc_update_job');
+    if (uj) { S.updateJobId = uj; S.updateJobRestored = true; }
+    const us = Number(localStorage.getItem('rmc_update_started') || 0);
+    if (us > 0) S.updateStartedAt = us;
+  } catch (e) { /* yoksay */ }
   setView(start, true);
   setTimeout(() => { checkForUpdates(false); }, 1000);
   pollJobs();
   setInterval(pollJobs, 900);
+  setInterval(() => { if (S.modalKind === 'updatewait') updateUpdateWaitModal(); }, 1000);
   const logTick = setInterval(() => {
     if (S.view === 'home' && S.panelTab === 'log' && curInst()) loadLogs(true, true);
   }, 2500);
@@ -886,6 +893,7 @@ async function loadUpdateCheck(force = false) {
   S.updateLoading = false;
   if (S.modalKind === 'settings' && S.settingsSection === 'updates') updateSettingsContent();
   renderUpdateBanner();
+  maybeShowUpdatePopup();
 }
 
 /* ------------------------------------------------- güncelleme bildirimi */
@@ -893,8 +901,34 @@ function updateBannerHide() {
   const b = document.getElementById('updateBanner');
   if (b) { b.classList.add('hidden'); b.innerHTML = ''; }
 }
+function updateJobEntry() {
+  if (!S.updateJobId) return null;
+  return S.jobs.find((j) => j.id === S.updateJobId) || null;
+}
 function updateJobActive() {
-  return S.updateJobId ? S.jobs.find((j) => j.id === S.updateJobId && ['queued', 'running'].includes(j.status)) : null;
+  const j = updateJobEntry();
+  return j && ['queued', 'running'].includes(j.status) ? j : null;
+}
+function fmtDuration(totalSec) {
+  const s = Math.max(0, Math.round(Number(totalSec) || 0));
+  if (s < 60) return s + ' sn';
+  const m = Math.floor(s / 60), r = s % 60;
+  if (m < 60) return m + ' dk ' + (r < 10 ? '0' : '') + r + ' sn';
+  const h = Math.floor(m / 60), mm = m % 60;
+  return h + ' sa ' + (mm < 10 ? '0' : '') + mm + ' dk';
+}
+function fmtClock(totalSec) {
+  const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+  const m = Math.floor(s / 60), r = s % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+}
+function fmtSpeed(bps) {
+  if (!(bps > 0)) return '—';
+  return fmtBytes(bps).replace('.', ',') + '/sn';
+}
+function updateSizeTxt(u) {
+  const a = (u && (u.installer || u.portable)) || null;
+  return a && a.size ? (a.size / 1048576).toFixed(1).replace('.', ',') + ' MB' : '';
 }
 function renderUpdateBanner() {
   const host = document.getElementById('updateBanner');
@@ -904,12 +938,12 @@ function renderUpdateBanner() {
   if (!u || !u.update_available || S.updateBannerClosed || cfg.auto_update === false) { updateBannerHide(); return; }
   const inst = u.installer;
   const sizeTxt = inst && inst.size ? ' (' + (inst.size / 1048576).toFixed(1).replace('.', ',') + ' MB)' : '';
-  const job = S.updateJobId ? S.jobs.find((j) => j.id === S.updateJobId) : null;
+  const job = updateJobEntry();
   const active = updateJobActive();
   let action;
   if (active) {
     const pct = job && job.total_bytes ? Math.min(100, Math.round((job.done_bytes / job.total_bytes) * 100)) : null;
-    action = '<span class="ub-progress"><span class="spinner"></span> İndiriliyor' + (pct != null ? ' %' + pct : '') + '...</span>';
+    action = '<button class="btn soft sm ub-progress" data-action="update-wait-open" title="Güncelleme ekranını aç"><span class="spinner"></span> İndiriliyor' + (pct != null ? ' %' + pct : '') + '...</button>';
   } else if (job && job.status === 'done') {
     action = '<button class="btn primary sm" data-action="update-install">' + ic('refresh', 14) + ' Kur ve yeniden başlat</button>';
   } else {
@@ -925,6 +959,174 @@ function renderUpdateBanner() {
     '</div>';
   host.classList.remove('hidden');
 }
+
+/* ------------------------------------------------- güncelleme açılış penceresi */
+function updatePopupHtml(u) {
+  const sizeTxt = updateSizeTxt(u);
+  const notes = String(u.notes || '').trim();
+  const shortNotes = notes.length > 1200 ? notes.slice(0, 1200).trimEnd() + '…' : notes;
+  const canDownload = !!(u.installer || u.portable);
+  return '<div class="modal-backdrop" data-modal-backdrop><div class="modal medium update-popup" role="dialog" aria-modal="true" aria-labelledby="updPopupTitle">' +
+    '<div class="modal-head"><div class="upd-pop-ic">' + ic('sparkles', 23) + '</div><div style="min-width:0;flex:1">' +
+      '<h2 class="modal-title" id="updPopupTitle">RuzgarMC\'nin yeni sürümü geldi!</h2>' +
+      '<p class="modal-sub">v' + esc(u.current) + ' → <b style="color:var(--accent)">v' + esc(u.latest) + '</b>' + (sizeTxt ? ' · Windows paketi ' + esc(sizeTxt) : '') + '</p></div>' +
+      '<button class="modal-close" data-action="update-popup-later" title="Sonra">' + ic('x', 18) + '</button></div>' +
+    '<div class="modal-body">' +
+      '<div class="upd-pop-lead">' + ic('download', 16) + '<span>Yeni sürüm hazır. Tek tuşla indirip kurabilir ya da websitesine gidip kurulum dosyasını elle indirebilirsin.</span></div>' +
+      (shortNotes ? '<div class="upd-notes"><div class="upd-notes-h">' + ic('info', 13) + ' Yenilikler</div><div class="upd-notes-body">' + esc(shortNotes) + '</div></div>' : '') +
+      '<div class="upd-pop-safe">' + ic('shield', 15) + '<span>Güncelleme sırasında örneklerin, modların, dünyaların ve ayarların korunur.</span></div>' +
+    '</div>' +
+    '<div class="modal-foot upd-pop-foot">' +
+      '<button class="btn ghost" data-action="update-popup-later">Sonra</button>' +
+      '<button class="btn soft" data-action="update-website">' + ic('external', 15) + ' Websitesine git ve yükle</button>' +
+      (canDownload ? '<button class="btn primary" data-action="update-start">' + ic('download', 15) + ' Güncelle</button>' : '') +
+    '</div></div></div>';
+}
+function maybeShowUpdatePopup() {
+  const cfg = (S.boot && S.boot.config) || {};
+  const u = S.updateInfo;
+  if (!u || !u.update_available || !u.latest) return;
+  if (!authState().authenticated) return;
+  if (cfg.auto_update === false) return;
+  if (S.updatePopupShown === u.latest) return;
+  if (S.modalKind) return;
+  if (updateJobActive()) return;
+  const job = updateJobEntry();
+  if (job && job.status === 'done') return;
+  S.updatePopupShown = u.latest;
+  openModal(updatePopupHtml(u), 'updatepopup');
+}
+
+/* ------------------------------------------------- güncelleme bekleme ekranı */
+function updateWaitElapsed(job) {
+  const startedMs = job && job.started ? job.started * 1000 : S.updateStartedAt;
+  if (!startedMs) return 0;
+  const endMs = job && job.finished ? job.finished * 1000 : Date.now();
+  return Math.max(0, (endMs - startedMs) / 1000);
+}
+function updateWaitInfo() {
+  const job = updateJobEntry();
+  const status = job ? job.status : (S.updateJobId ? 'queued' : 'idle');
+  const active = status === 'queued' || status === 'running';
+  const total = job ? Number(job.total_bytes) || 0 : 0;
+  const done = job ? Number(job.done_bytes) || 0 : 0;
+  let pct = job && job.percent != null ? clamp(job.percent, 0, 100) : (total > 0 ? clamp(done * 100 / total, 0, 100) : null);
+  if (status === 'done') pct = 100;
+  const speed = job && active ? Number(job.speed) || 0 : 0;
+  const elapsed = updateWaitElapsed(job);
+  let eta = null;
+  if (active && total > 0 && done > 0 && speed > 0) {
+    eta = Math.max(0, (Math.max(0, total - done)) / speed);
+  }
+  return { job, status, active, total, done, pct, speed, elapsed, eta };
+}
+function updateWaitTitle(info) {
+  const u = S.updateInfo || {};
+  const ver = u.latest ? 'v' + u.latest : 'Yeni sürüm';
+  if (info.status === 'done') return ['Güncelleme hazır!', 'RuzgarMC ' + ver + ' indirildi · kuruluma hazır'];
+  if (info.status === 'error') return ['Güncelleme indirilemedi', 'RuzgarMC ' + ver];
+  if (info.status === 'cancelled') return ['İndirme iptal edildi', 'RuzgarMC ' + ver];
+  return ['Güncelleme indiriliyor', 'RuzgarMC ' + ver + (u.current && u.latest ? ' · v' + u.current + ' → v' + u.latest : '') + ' · lütfen bekle'];
+}
+function updateWaitBodyHtml(info) {
+  const u = S.updateInfo || {};
+  const job = info.job;
+  const { status, active, total, done, pct, speed, elapsed, eta } = info;
+  const file = (job && job.result && job.result.name) || (u.installer && u.installer.name) || (u.portable && u.portable.name) || 'RuzgarMC-Setup';
+  if (status === 'done') {
+    const res = (job && job.result) || {};
+    const size = res.size || total || done;
+    return '<div class="uw-done">' +
+      '<div class="uw-big-ic ok">' + ic('check', 30) + '</div>' +
+      '<div class="uw-done-h">İndirme tamamlandı</div>' +
+      '<div class="uw-done-p"><b>' + esc(res.name || file) + '</b>' + (size ? ' · ' + fmtBytes(size) : '') + ' indirildi. Kurulumu başlatınca RuzgarMC kapanır, yeni sürüm kurulur ve yeniden açılır.</div>' +
+      '<div class="uw-time-row"><span>' + ic('clock', 14) + ' Toplam süre: <b>' + esc(fmtDuration(elapsed)) + '</b></span>' +
+      (res.path ? '<span class="mono uw-path" title="' + esc(res.path) + '">' + ic('folder', 14) + ' ' + esc(res.path) + '</span>' : '') + '</div>' +
+    '</div>';
+  }
+  if (status === 'error' || status === 'cancelled') {
+    const err = (job && (job.error || job.message)) || '';
+    const cancelled = status === 'cancelled';
+    return '<div class="uw-done">' +
+      '<div class="uw-big-ic ' + (cancelled ? 'warn' : 'bad') + '">' + ic(cancelled ? 'x' : 'alert', 30) + '</div>' +
+      '<div class="uw-done-h">' + (cancelled ? 'İndirme iptal edildi' : 'Güncelleme indirilemedi') + '</div>' +
+      '<div class="uw-done-p">' + (cancelled ? 'İndirme iptal edildi. Tekrar deneyebilir veya websitesinden elle indirebilirsin.' : esc(err || 'Bilinmeyen hata')) + '</div>' +
+      '<div class="uw-time-row"><span>' + ic('clock', 14) + ' Geçen süre: <b>' + esc(fmtDuration(elapsed)) + '</b></span></div>' +
+    '</div>';
+  }
+  const pctTxt = pct != null ? '%' + Math.round(pct) : '';
+  const indet = pct == null;
+  const msg = (job && job.message) || (status === 'queued' ? 'Sırada, başlatılıyor...' : 'İndiriliyor...');
+  const doneTxt = total > 0 ? fmtBytes(done) + ' / ' + fmtBytes(total) : fmtBytes(done);
+  let etaTxt = 'Hesaplanıyor...';
+  if (!active) etaTxt = '—';
+  else if (eta != null) etaTxt = '~' + fmtDuration(eta);
+  else if (total > 0 && done >= total) etaTxt = 'Bitti';
+  return '<div class="uw-top">' +
+      '<div class="uw-file"><span class="uw-file-ic">' + ic('download', 20) + '</span><div style="min-width:0"><div class="uw-file-name">' + esc(file) + '</div>' +
+        '<div class="uw-file-sub">' + esc(msg) + '</div></div></div>' +
+      '<div class="uw-pct">' + (pctTxt || '<span class="spinner"></span>') + '</div>' +
+    '</div>' +
+    '<div class="progress uw-progress ' + (indet ? 'indeterminate' : '') + '"><div class="bar" id="uwBar" style="width:' + (pct == null ? 0 : pct) + '%"></div></div>' +
+    '<div class="uw-stats">' +
+      '<div class="uw-stat"><span class="uw-stat-l">' + ic('database', 14) + ' İndirilen</span><span class="uw-stat-v">' + esc(doneTxt) + '</span></div>' +
+      '<div class="uw-stat"><span class="uw-stat-l">' + ic('zap', 14) + ' Hız</span><span class="uw-stat-v">' + esc(active ? (speed > 0 ? fmtSpeed(speed) : 'Ölçülüyor...') : '—') + '</span></div>' +
+      '<div class="uw-stat"><span class="uw-stat-l">' + ic('clock', 14) + ' Geçen süre</span><span class="uw-stat-v" id="uwElapsed">' + esc(fmtClock(elapsed)) + '</span></div>' +
+      '<div class="uw-stat"><span class="uw-stat-l">' + ic('sparkles', 14) + ' Kalan süre</span><span class="uw-stat-v" id="uwEta">' + esc(etaTxt) + '</span></div>' +
+    '</div>' +
+    '<div class="uw-note">' + ic('shield', 14) + '<span>İndirme arka planda devam eder. Arka Plana Al ile pencereyi kapatsan bile üstteki bildirim çubuğundan takip edebilir, kurulum için yeniden başlatman yeterlidir.</span></div>';
+}
+function updateWaitFootHtml(info) {
+  const { job, status } = info;
+  if (status === 'done') {
+    return '<button class="btn ghost" data-action="update-wait-close">Sonra</button>' +
+      '<button class="btn soft" data-action="update-website">' + ic('external', 15) + ' Websitesinden de indir</button>' +
+      '<button class="btn primary" data-action="update-install">' + ic('refresh', 15) + ' Kur ve yeniden başlat</button>';
+  }
+  if (status === 'error' || status === 'cancelled') {
+    return '<button class="btn ghost" data-action="update-wait-close">Kapat</button>' +
+      '<button class="btn soft" data-action="update-website">' + ic('external', 15) + ' Websitesine git ve yükle</button>' +
+      '<button class="btn primary" data-action="update-start">' + ic('refresh', 15) + ' Tekrar dene</button>';
+  }
+  const jid = (job && job.id) || S.updateJobId || '';
+  return '<span class="left muted" style="font-size:12px">' + ic('clock', 13) + ' Tahmini süre indirme hızına göre hesaplanır</span>' +
+    '<button class="btn ghost" data-action="update-wait-hide">Arka Plana Al</button>' +
+    '<button class="btn danger" data-action="update-wait-cancel" data-id="' + esc(jid) + '"' + (jid ? '' : ' disabled') + '>' + ic('x', 14) + ' İndirmeyi İptal Et</button>';
+}
+function updateUpdateWaitModal() {
+  if (S.modalKind !== 'updatewait') return;
+  const info = updateWaitInfo();
+  const job = info.job;
+  const titleEl = document.getElementById('uwTitle'), subEl = document.getElementById('uwSub');
+  const bodyEl = document.getElementById('uwBody'), footEl = document.getElementById('uwFoot');
+  if (!bodyEl || !footEl) return;
+  const t = updateWaitTitle(info);
+  if (titleEl && titleEl.textContent !== t[0]) titleEl.textContent = t[0];
+  if (subEl && subEl.textContent !== t[1]) subEl.textContent = t[1];
+  const res = (job && job.result) || {};
+  const bodySig = [info.status, job && job.phase, job && job.message, job && job.error, info.total, info.done,
+    info.pct == null ? -1 : Math.round(info.pct), Math.round(info.speed), Math.round(info.elapsed),
+    info.eta == null ? '' : Math.round(info.eta), res.name || ''].join('|');
+  if (bodyEl.dataset.sig !== bodySig) {
+    bodyEl.dataset.sig = bodySig;
+    bodyEl.innerHTML = updateWaitBodyHtml(info);
+  }
+  const footSig = [info.status, job && job.id, info.status === 'queued' || info.status === 'running' ? 'a' : 'n'].join('|');
+  if (footEl.dataset.sig !== footSig) {
+    footEl.dataset.sig = footSig;
+    footEl.innerHTML = updateWaitFootHtml(info);
+  }
+}
+function openUpdateWaitModal() {
+  const info = updateWaitInfo();
+  const t = updateWaitTitle(info);
+  const html = '<div class="modal-backdrop" data-modal-backdrop><div class="modal medium update-wait" role="dialog" aria-modal="true" aria-labelledby="uwTitle">' +
+    '<div class="modal-head"><div class="uw-head-ic" id="uwIcon">' + ic('download', 21) + '</div><div style="min-width:0;flex:1">' +
+      '<h2 class="modal-title" id="uwTitle">' + esc(t[0]) + '</h2><p class="modal-sub" id="uwSub">' + esc(t[1]) + '</p></div></div>' +
+    '<div class="modal-body" id="uwBody"></div><div class="modal-foot" id="uwFoot"></div></div></div>';
+  openModal(html, 'updatewait');
+  updateUpdateWaitModal();
+}
 async function checkForUpdates(force = false) {
   const cfg = (S.boot && S.boot.config) || {};
   if (!force && cfg.auto_update === false) return null;
@@ -933,22 +1135,30 @@ async function checkForUpdates(force = false) {
     S.updateInfo = u;
     renderUpdateBanner();
     if (S.modalKind === 'settings' && S.settingsSection === 'updates') updateSettingsContent();
+    maybeShowUpdatePopup();
     return u;
   } catch (e) { return null; }
 }
-async function startUpdateDownload(asset) {
-  if (updateJobActive()) return;
+async function startUpdateDownload(asset, opts = {}) {
+  if (updateJobActive()) { openUpdateWaitModal(); return; }
   try {
     const d = await api('/api/update/download', { body: { asset: asset || null } });
     S.updateJobId = d.job_id;
-    try { localStorage.setItem('rmc_update_job', d.job_id); } catch (e) { /* yoksay */ }
+    S.updateJobRestored = false;
+    S.updateWaitDismissed = null;
+    S.updateStartedAt = Date.now();
+    try {
+      localStorage.setItem('rmc_update_job', d.job_id);
+      localStorage.setItem('rmc_update_started', String(S.updateStartedAt));
+    } catch (e) { /* yoksay */ }
     // İlk poll gelene kadar ilerleme çubuğu hemen görünsün
     S.jobs = S.jobs.filter((j) => j.id !== d.job_id);
-    S.jobs.unshift({ id: d.job_id, kind: 'update', title: 'Güncelleme indiriliyor', status: 'queued', phase: 'prepare', message: 'Başlatılıyor...', total_bytes: 0, done_bytes: 0 });
+    S.jobs.unshift({ id: d.job_id, kind: 'update', title: 'Güncelleme indiriliyor', status: 'queued', phase: 'prepare', message: 'Başlatılıyor...', total_bytes: 0, done_bytes: 0, created: Date.now() / 1000 });
     S.jobPrev[d.job_id] = { status: 'queued', phase: 'prepare', started: false };
     S.knownJobs.add(d.job_id);
-    toast('Güncelleme indiriliyor, birazdan hazır olacak...', 'info', 2800);
     renderUpdateBanner();
+    openUpdateWaitModal();
+    if (opts.toast !== false) toast('Güncelleme indiriliyor, ekranda ilerlemeyi görebilirsin...', 'info', 2800);
     pollJobs();
   } catch (e) { toast(e.message, 'error', 5200); }
 }
@@ -961,7 +1171,18 @@ async function installUpdateNow() {
 }
 function handleUpdateJobFinished(j) {
   renderUpdateBanner();
+  if (S.modalKind === 'updatewait') {
+    updateUpdateWaitModal();
+    if (j.status === 'done') notify('Güncelleme indirildi' + (S.updateInfo && S.updateInfo.latest ? ': v' + S.updateInfo.latest : '') + '. Kur ve yeniden başlat ile kurabilirsin.', 'success', 4200);
+    else if (j.status === 'error') toast('Güncelleme indirilemedi: ' + (j.error || j.message || 'bilinmeyen hata'), 'error', 6400);
+    else if (j.status === 'cancelled') notify('Güncelleme indirmesi iptal edildi.', 'info');
+    return;
+  }
   if (j.status === 'done') {
+    if (S.updateWaitDismissed === j.id) {
+      notify('Güncelleme indirildi' + (S.updateInfo && S.updateInfo.latest ? ': v' + S.updateInfo.latest : '') + '. Kurmak için üstteki çubuktan "Kur ve yeniden başlat"a bas.', 'success', 5200);
+      return;
+    }
     notify('Güncelleme indirildi' + (S.updateInfo && S.updateInfo.latest ? ': v' + S.updateInfo.latest : '') + '. Şimdi kurulsun mu?', 'success', 5200);
     openConfirm({
       title: 'Güncelleme hazır',
@@ -1101,6 +1322,18 @@ let pendingContentJobs = [];
 let needServersRefresh = false;
 function processJobs(jobs) {
   S.jobs = jobs;
+  if (S.updateJobId) {
+    const uj = jobs.find((j) => j.id === S.updateJobId);
+    if (uj) {
+      S.updateJobRestored = false;
+      if (!S.updateStartedAt && uj.started) S.updateStartedAt = uj.started * 1000;
+    } else if (S.updateJobRestored) {
+      // Önceki oturumdan kalan iş artık sunucuda yok (launcher yeniden açılmış).
+      S.updateJobId = null; S.updateStartedAt = null; S.updateJobRestored = false; S.updateWaitDismissed = null;
+      try { localStorage.removeItem('rmc_update_job'); localStorage.removeItem('rmc_update_started'); } catch (e) { /* yoksay */ }
+      renderUpdateBanner();
+    }
+  }
   let needBoot = false, needMods = false, needVersions = false;
   let contentFinished = [];
   for (const j of jobs) {
@@ -1138,6 +1371,12 @@ function processJobs(jobs) {
   }
   updateDock();
   updateMiniJobs();
+  if (S.updateJobId && S.updateInfo && S.updateInfo.update_available) renderUpdateBanner();
+  if (S.modalKind === 'updatewait') updateUpdateWaitModal();
+  else if (S.updateJobId && !S.modalKind && authState().authenticated) {
+    const uj = updateJobActive();
+    if (uj && S.updateWaitDismissed !== uj.id) openUpdateWaitModal();
+  }
   if (S.view === 'downloads') renderView();
   if (needMods && !contentFinished.length) loadModsData(true);
   if (needVersions) {

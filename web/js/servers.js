@@ -4,9 +4,9 @@
    ========================================================================== */
 
 const SERVER_SOFTWARE_INFO = {
-  vanilla: { name: 'Vanilla', ic: 'layers', hint: 'Modsuz, eklentisiz resmi Mojang sunucusu. Veri paketleri (datapacks) kurulabilir; ilk başlatmada yalnızca vanilla server.jar indirilir.' },
-  paper: { name: 'Paper', ic: 'zap', hint: 'Eklenti (plugin) destekler: Bukkit / Spigot / Paper eklentileri çalışır. Eklenti ve veri paketlerini Modrinth\'ten kurabilirsin. İlk başlatmada Java ve Paper sunucu jar\'ı otomatik indirilir.' },
-  fabric: { name: 'Fabric', ic: 'sparkles', hint: 'Fabric modlarıyla sunucu. Sunucu modlarını ve veri paketlerini Modrinth\'ten kurabilirsin. İlk başlatmada Fabric Server Launcher ve vanilla sunucu indirilir.' },
+  vanilla: { name: 'Vanilla', ic: 'layers', hint: 'Modsuz, eklentisiz resmi Mojang sunucusu. Veri paketleri (datapacks) kurulabilir; mod veya eklenti yüklenemez. Mod eklemek için sunucu kartındaki Mod Ekle düğmesiyle Fabric\'e geçebilirsin.' },
+  paper: { name: 'Paper', ic: 'zap', hint: 'Eklenti (plugin) destekler: Bukkit / Spigot / Paper eklentileri çalışır. Eklenti ve veri paketlerini Modrinth\'ten kurabilirsin. Mod eklemek istersen Mod Ekle düğmesiyle Fabric\'e geçebilirsin. İlk başlatmada Java ve Paper sunucu jar\'ı otomatik indirilir.' },
+  fabric: { name: 'Fabric', ic: 'sparkles', hint: 'Fabric modlarıyla sunucu. Sunucu kartındaki Mod Ekle düğmesiyle Modrinth\'ten mod, ayrıca veri paketi kurabilirsin. İlk başlatmada Fabric Server Launcher ve vanilla sunucu indirilir.' },
 };
 const SRV_GAMEMODES = [['survival', 'Hayatta Kalma (survival)'], ['creative', 'Yaratıcı (creative)'], ['adventure', 'Macera (adventure)'], ['spectator', 'İzleyici (spectator)']];
 const SRV_DIFFICULTIES = [['peaceful', 'Barışçıl (peaceful)'], ['easy', 'Kolay (easy)'], ['normal', 'Normal (normal)'], ['hard', 'Zor (hard)']];
@@ -127,8 +127,9 @@ function upgradeServerVersionField() {
 function srvSoftwareHintHtml(f) {
   const info = SERVER_SOFTWARE_INFO[f.software] || SERVER_SOFTWARE_INFO.vanilla;
   let extra = '';
-  if (f.software === 'paper') extra = ' <b>Eklenti kurabilirsin:</b> sunucu kartındaki <b>Eklentiler</b> düğmesi.';
-  else if (f.software === 'fabric') extra = ' <b>Mod kurabilirsin:</b> sunucu kartındaki <b>Modlar</b> düğmesi.';
+  if (f.software === 'paper') extra = ' <b>Eklenti kurabilirsin:</b> sunucu kartındaki <b>Eklentiler</b> düğmesi. <b>Mod</b> istersen karttaki <b>Mod Ekle</b> düğmesi Fabric\'e geçiş seçeneği sunar.';
+  else if (f.software === 'fabric') extra = ' <b>Mod ekleyebilirsin:</b> sunucu kartındaki <b>Mod Ekle</b> düğmesi Modrinth mod tarayıcısını bu sunucu için açar.';
+  else extra = ' <b>Mod eklemek istersen:</b> sunucu kartındaki <b>Mod Ekle</b> düğmesiyle Fabric\'e geçebilirsin.';
   return ic(info.ic, 14) + ' <b>' + esc(info.name) + ':</b> ' + info.hint + extra;
 }
 function updateServerFormHints() {
@@ -529,3 +530,82 @@ function openServerContent(serverId, type = 'plugin') {
   setView('mods');
 }
 function openServerPlugins(serverId) { openServerContent(serverId, 'plugin'); }
+
+/* Sunucu kartındaki "Mod Ekle": Fabric'te doğrudan mod tarayıcısı, Vanilla/Paper'da Fabric'e geçiş rehberi açar. */
+function openServerModGuide(serverId) {
+  const s = srvById(serverId);
+  if (!s || !s.local) { toast('Sunucu bulunamadı.', 'error', 3800); return; }
+  if (s.supports_mods) {
+    openModBrowser({ type: 'mod', server: s.id, context: true });
+    return;
+  }
+  const st = s.state || 'stopped';
+  const running = st === 'running' || st === 'starting' || st === 'stopping';
+  const sw = s.software || 'vanilla';
+  const swLabel = s.software_label || (sw === 'paper' ? 'Paper' : 'Vanilla');
+  const body =
+    '<div class="upd-pop-lead">' + ic('info', 16) + '<span><b>' + esc(s.name || 'Sunucu') + '</b> şu an <b>' + esc(swLabel) + '</b> yazılımıyla çalışıyor (Minecraft ' + esc(s.version || '') + '). ' +
+      (sw === 'paper'
+        ? 'Paper eklenti (plugin) çalıştırır; mod (Fabric / Forge / NeoForge) yükleyemez.'
+        : 'Vanilla yalnızca resmi Mojang sunucusudur; ne mod ne de eklenti yükleyebilir.') +
+      ' Mod eklemek için sunucunun <b>Fabric</b> yazılımıyla çalışması gerekir.</span></div>' +
+    '<div class="mod-guide-opts">' +
+      '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('sparkles', 19) + '</div><div class="mgo-info">' +
+        '<div class="mgo-title">Bu sunucuyu Fabric\'e dönüştür <span class="badge purple">Önerilen</span></div>' +
+        '<div class="mgo-desc">Sunucu yazılımı Fabric olarak değiştirilir; dünya dosyaların, ayarların ve veri paketlerin korunur.' +
+          (sw === 'paper' ? ' Paper eklentileri Fabric\'te çalışmaz.' : '') +
+          ' İlk başlatmada Fabric Server Launcher ve uyumlu sunucu jar\'ı otomatik indirilir; ardından mod ekleyebilirsin.</div>' +
+        (running ? '<div class="hint" style="color:var(--warn);margin-top:6px">Sunucu şu an ' + (st === 'running' ? 'çalışıyor' : 'meşgul') + '. Dönüştürmek için önce durdur.</div>' : '') +
+        '<div style="margin-top:9px"><button class="btn primary sm" data-action="srv-convert-fabric" data-id="' + esc(s.id) + '"' + (running ? ' disabled' : '') + '>' + ic('sparkles', 14) + ' Fabric\'e geç ve mod ekle</button></div>' +
+      '</div></div>' +
+      '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('plus', 19) + '</div><div class="mgo-info">' +
+        '<div class="mgo-title">Yeni bir Fabric sunucu oluştur</div>' +
+        '<div class="mgo-desc">Mevcut sunucuya dokunmadan, aynı Minecraft sürümüyle modlu ikinci bir yerel sunucu kur. İki sunucu farklı portlarda birlikte durabilir.</div>' +
+        '<div style="margin-top:9px"><button class="btn soft sm" data-action="srv-new" data-software="fabric">' + ic('plus', 14) + ' Fabric sunucu oluştur</button></div>' +
+      '</div></div>' +
+      (sw === 'paper'
+        ? '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('puzzle', 19) + '</div><div class="mgo-info">' +
+            '<div class="mgo-title">Paper eklentisi ekle</div>' +
+            '<div class="mgo-desc">Paper\'da mod değil eklenti (plugin) çalışır: Bukkit / Spigot / Paper eklentilerini Modrinth\'ten kurabilirsin.</div>' +
+            '<div style="margin-top:9px"><button class="btn ghost sm" data-action="srv-content" data-type="plugin" data-id="' + esc(s.id) + '">' + ic('puzzle', 14) + ' Eklentileri aç</button></div>' +
+          '</div></div>'
+        : '') +
+    '</div>';
+  openModalShell({
+    kind: 'servermodguide',
+    title: 'Mod eklemek için Fabric gerekli',
+    sub: esc(s.name || 'Sunucu') + ' · ' + esc(swLabel) + ' · Minecraft ' + esc(s.version || ''),
+    body: body,
+    foot: '<button class="btn ghost" data-action="close-modal">Kapat</button>',
+    cls: 'medium',
+  });
+}
+
+/* Vanilla/Paper sunucuyu (durmuşken) Fabric'e dönüştürür ve ardından mod tarayıcısını açar. */
+function serverConvertToFabric(serverId) {
+  const s = srvById(serverId);
+  if (!s || !s.local) { toast('Sunucu bulunamadı.', 'error', 3800); return; }
+  const st = s.state || 'stopped';
+  if (st === 'running' || st === 'starting' || st === 'stopping') {
+    toast('Sunucu çalışırken veya başlatılırken yazılım değiştirilemez. Önce sunucuyu durdur.', 'error', 4200);
+    return;
+  }
+  const swLabel = s.software_label || 'Vanilla';
+  openConfirm({
+    title: (s.name || 'Sunucu') + ' Fabric\'e dönüştürülsün mü?',
+    html: '<b>' + esc(s.name || 'Sunucu') + '</b> sunucusunun yazılımı <b>' + esc(swLabel) + '</b> → <b>Fabric</b> olarak değiştirilecek. ' +
+      'Dünya dosyaların, ayarların ve veri paketlerin korunur.' +
+      (s.software === 'paper' ? ' Paper eklentileri Fabric\'te çalışmaz; istersen <span class="mono">plugins/</span> klasöründen kaldırabilirsin.' : '') +
+      ' İlk başlatmada Fabric Server Launcher ve uyumlu sunucu jar\'ı indirilir. Devam edilsin mi?',
+    okText: 'Fabric\'e geç ve mod ekle',
+    cancelText: 'Vazgeç',
+    onOk: async () => {
+      await api('/api/servers/update', { body: { id: s.id, software: 'fabric' } });
+      await refreshBoot(false);
+      rerenderAfterServerChange();
+      notify((s.name || 'Sunucu') + ' Fabric\'e dönüştürüldü. Artık mod ekleyebilirsin.', 'success', 4200);
+      setTimeout(() => { if (!S.modalKind) openModBrowser({ type: 'mod', server: s.id, context: true }); }, 90);
+      return true;
+    },
+  });
+}

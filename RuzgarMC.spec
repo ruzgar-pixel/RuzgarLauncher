@@ -64,8 +64,8 @@ if IS_MAC:
         bundle_identifier="com.ruzgarpixel.ruzgarmc",
         info_plist={
             "CFBundleDisplayName": "RuzgarMC",
-            "CFBundleShortVersionString": "2.2.0",
-            "CFBundleVersion": "2.2.0",
+            "CFBundleShortVersionString": "2.3.0",
+            "CFBundleVersion": "2.3.0",
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
             "NSHumanReadableCopyright": "RuzgarMC - MIT Lisansi",
