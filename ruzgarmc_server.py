@@ -214,6 +214,11 @@ UPLOAD_LIMITS = {"mod": 350 * 1024 * 1024, "plugin": 350 * 1024 * 1024,
                  "datapack": 500 * 1024 * 1024, "modpack": 900 * 1024 * 1024}
 ZIP_CONTENT_TYPES = ("mod", "plugin", "resourcepack", "shader", "datapack", "modpack")
 RAW_UPLOAD_ROUTES = ("/api/content/upload", "/api/skin/upload", "/api/screenshots/upload")
+ACCOUNT_NAME_RE = re.compile(r"^[A-Za-z0-9_]{3,16}$")
+
+
+def _utc_now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 class ApiError(Exception):
@@ -446,6 +451,9 @@ class App:
         self.jobs_order = []
         self.jobs_lock = threading.RLock()
         self._update_cache = (0.0, None)
+        self._auth_lock = threading.RLock()
+        self._accounts_cache = None
+        self.accounts_path = self.core.game_dir / "accounts.json"
         self.processes = {}
         self._loader_cache = {}
         self._storage_cache = (0.0, None)
@@ -460,6 +468,10 @@ class App:
         self.log_path = self.core.game_dir / "launcher.log"
         try:
             self.ensure_default_instance()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self._sync_auth_on_start()
         except Exception:  # noqa: BLE001
             pass
 
@@ -489,6 +501,115 @@ class App:
                 os.replace(tmp, self.config_path)
             except OSError:
                 pass
+
+    # -------------------------------------------------------- hesaplar
+    def _load_accounts(self):
+        with self._auth_lock:
+            if self._accounts_cache is not None:
+                return self._accounts_cache
+            data = {"users": {}, "session": None}
+            if self.accounts_path.exists():
+                try:
+                    raw = json.loads(self.accounts_path.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        users = raw.get("users")
+                        if isinstance(users, dict):
+                            for k, v in users.items():
+                                if isinstance(v, dict) and isinstance(v.get("name"), str):
+                                    data["users"][str(k).lower()] = {
+                                        "name": v["name"],
+                                        "created_at": str(v.get("created_at") or ""),
+                                    }
+                        sess = raw.get("session")
+                        if isinstance(sess, str) and sess.lower() in data["users"]:
+                            data["session"] = sess.lower()
+                except Exception:  # noqa: BLE001
+                    pass
+            self._accounts_cache = data
+            return data
+
+    def _save_accounts(self):
+        with self._auth_lock:
+            data = self._load_accounts()
+            try:
+                self.core.game_dir.mkdir(parents=True, exist_ok=True)
+                tmp = self.accounts_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+                os.replace(tmp, self.accounts_path)
+            except OSError:
+                pass
+
+    def _session_user(self):
+        with self._auth_lock:
+            data = self._load_accounts()
+            sess = data.get("session")
+            return data["users"].get(sess) if sess else None
+
+    def auth_status(self):
+        with self._auth_lock:
+            data = self._load_accounts()
+            user = data["users"].get(data.get("session") or "")
+            return {
+                "authenticated": bool(user),
+                "username": user.get("name") if user else None,
+                "created_at": user.get("created_at") if user else None,
+                "account_count": len(data["users"]),
+            }
+
+    def auth_signup(self, raw_name):
+        name = str(raw_name or "").strip()
+        if not ACCOUNT_NAME_RE.match(name):
+            raise ApiError("Kullanıcı adı 3-16 karakter olmalı; sadece harf, rakam ve _ kullanabilirsin.", 400)
+        with self._auth_lock:
+            data = self._load_accounts()
+            key = name.lower()
+            if key in data["users"]:
+                raise ApiError("Bu kullanıcı adı zaten alınmış. Başka bir isim dene ya da giriş yap.", 409)
+            data["users"][key] = {"name": name, "created_at": _utc_now()}
+            data["session"] = key
+            self._save_accounts()
+        self._apply_account_nick(name)
+        return self.auth_status()
+
+    def auth_login(self, raw_name):
+        name = str(raw_name or "").strip()
+        if not name:
+            raise ApiError("Kullanıcı adını yaz.", 400)
+        with self._auth_lock:
+            data = self._load_accounts()
+            key = name.lower()
+            user = data["users"].get(key)
+            if not user:
+                raise ApiError("Bu isimle kayıtlı bir hesap yok. Önce kayıt ol.", 404)
+            data["session"] = key
+            self._save_accounts()
+        self._apply_account_nick(user["name"])
+        return self.auth_status()
+
+    def auth_logout(self):
+        with self._auth_lock:
+            data = self._load_accounts()
+            data["session"] = None
+            self._save_accounts()
+        return self.auth_status()
+
+    def _apply_account_nick(self, name):
+        with self._config_lock:
+            old_skin_nick = self.skin_nick()
+            self.config["nick"] = name
+            new_skin_nick = self.skin_nick()
+            self.save_config()
+        if new_skin_nick != old_skin_nick:
+            try:
+                self._migrate_skin_nick(old_skin_nick, new_skin_nick)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _sync_auth_on_start(self):
+        user = self._session_user()
+        name = user.get("name") if user else None
+        if name and self.config.get("nick") != name:
+            self._apply_account_nick(name)
 
     def _find_inst(self, inst_id):
         with self._config_lock:
@@ -586,12 +707,15 @@ class App:
         if not isinstance(patch, dict):
             raise ApiError("Geçersiz ayar verisi.")
         nick_migrate = None
+        session_user = self._session_user()
         with self._config_lock:
             c = self.config
             if "nick" in patch:
                 nick = str(patch["nick"] or "").strip()[:16]
                 if not re.match(r"^[A-Za-z0-9_]{1,16}$", nick):
                     raise ApiError("Oyuncu adı 1-16 karakter olmalı; sadece harf, rakam ve _ kullan.")
+                if session_user and nick != session_user.get("name"):
+                    raise ApiError("Oyuncu adı oturum açtığın hesapla belirlenir. Değiştirmek için Ayarlar > Hesap bölümünden çıkış yap.", 409)
                 old_skin_nick = self.skin_nick()
                 c["nick"] = nick
                 new_skin_nick = self.skin_nick()
@@ -3024,6 +3148,7 @@ class Handler(BaseHTTPRequestHandler):
                 insts = [app._instance_view(i) for i in app.config.get("instances", [])]
             self._json({
                 "version": VERSION,
+                "auth": app.auth_status(),
                 "config": app._public_config(),
                 "instances": insts,
                 "servers": app.servers_view(),
@@ -3166,6 +3291,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/update-check":
             self._json(app.update_check(force=(q("force", "0") or "0") == "1"))
             return
+        if path == "/api/auth/status":
+            self._json(app.auth_status())
+            return
         raise ApiError("Bulunamadı", 404)
 
     def _handle_post(self, path):
@@ -3174,6 +3302,15 @@ class Handler(BaseHTTPRequestHandler):
             self._handle_raw_post(path)
             return
         body = self._body()
+        if path == "/api/auth/signup":
+            self._json({"auth": app.auth_signup(body.get("username"))})
+            return
+        if path == "/api/auth/login":
+            self._json({"auth": app.auth_login(body.get("username"))})
+            return
+        if path == "/api/auth/logout":
+            self._json({"auth": app.auth_logout()})
+            return
         if path == "/api/config":
             patch = body.get("config") if isinstance(body.get("config"), dict) else body
             self._json({"config": app.update_config(patch)})

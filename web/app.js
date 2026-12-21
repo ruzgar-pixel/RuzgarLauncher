@@ -163,6 +163,68 @@ async function doSetTheme(theme) {
   const ok = await saveConfig({ theme });
   if (ok) updateSettingsContent();
 }
+/* ------------------------------------------------------------ oturum işlemleri */
+function switchAuthTab(tab) {
+  const inp = document.getElementById('authName');
+  if (inp) S.authDraft = inp.value;
+  S.authTab = tab === 'signup' ? 'signup' : 'login';
+  S.authError = null;
+  authRefreshOverlay();
+}
+async function doAuthSubmit() {
+  if (S.authBusy) return;
+  const inp = document.getElementById('authName');
+  const name = (inp ? inp.value : (S.authDraft || '')).trim();
+  S.authDraft = name;
+  const mode = S.authTab === 'signup' ? 'signup' : 'login';
+  if (!name) {
+    S.authError = 'Kullanıcı adını yaz.';
+    authRefreshOverlay();
+    return;
+  }
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) {
+    S.authError = 'Kullanıcı adı 3–16 karakter olmalı; yalnızca harf, rakam ve _ kullanabilirsin.';
+    authRefreshOverlay();
+    return;
+  }
+  S.authBusy = true; S.authError = null;
+  authRefreshOverlay();
+  try {
+    const d = await api('/api/auth/' + mode, { body: { username: name } });
+    S.authBusy = false; S.authError = null; S.authDraft = '';
+    if (S.boot) S.boot.auth = d.auth;
+    await refreshBoot(false);
+    updateAccountChip();
+    hideAuthScreen();
+    renderView();
+    if (S.view === 'home') { loadWorlds(); loadShots(); }
+    notify((mode === 'signup' ? 'Hesap oluşturuldu. Hoş geldin, ' : 'Giriş yapıldı. Hoş geldin, ') + d.auth.username + '!', 'success', 3800);
+  } catch (e) {
+    S.authBusy = false;
+    S.authError = e.message || 'İşlem yapılamadı. Tekrar dene.';
+    authRefreshOverlay();
+  }
+}
+async function doLogout() {
+  try {
+    const d = await api('/api/auth/logout', { body: {} });
+    if (S.boot) S.boot.auth = d.auth;
+    if (S.modalKind) closeModal();
+    closeCtxMenu();
+    S.authTab = 'login'; S.authError = null; S.authDraft = ''; S.authBusy = false;
+    showAuthScreen();
+    notify('Çıkış yapıldı. Tekrar giriş yapabilirsin.', 'info', 2400);
+  } catch (e) { toast(e.message, 'error'); }
+}
+function confirmLogout() {
+  const a = authState();
+  openConfirm({
+    title: 'Hesaptan çıkılsın mı?',
+    html: '<b>' + esc(a.username || 'Hesap') + '</b> hesabından çıkış yapılacak ve giriş ekranına döneceksin. Hesabın ve oyun dosyaların silinmez; aynı isimle tekrar giriş yapabilirsin.',
+    okText: 'Çıkış yap', cancelText: 'Vazgeç', danger: false,
+    onOk: async () => { await doLogout(); return true; },
+  });
+}
 async function doSaveNick() {
   const el = document.getElementById('setNickInput');
   if (!el) return;
@@ -411,6 +473,10 @@ function handleAction(action, el, ev) {
     /* --- ayarlar */
     case 'set-theme': doSetTheme(ds.theme); return;
     case 'save-nick': doSaveNick(); return;
+    case 'auth-tab': switchAuthTab(ds.tab); return;
+    case 'auth-submit': doAuthSubmit(); return;
+    case 'auth-logout': confirmLogout(); return;
+    case 'auth-show': syncAuthGate(); return;
     case 'save-repo': doSaveRepo(false); return;
     case 'update-check':
       doSaveRepo(false).then((ok) => { if (ok) doUpdateCheck(); });
@@ -776,6 +842,11 @@ function handleInput(el) {
 /* ------------------------------------------------------------------ klavye */
 function handleKey(ev) {
   const key = ev.key;
+  const authOpen = !!(S.boot && S.boot.auth && !S.boot.auth.authenticated);
+  if (authOpen) {
+    if (key === 'Enter' && ev.target instanceof Element && ev.target.id === 'authName') { ev.preventDefault(); doAuthSubmit(); }
+    return;
+  }
   if ((key === 'Enter' || key === ' ') && ev.target instanceof Element && ev.target.id === 'shotDrop') {
     ev.preventDefault();
     if (S.modalKind || S.shotUploading) return;

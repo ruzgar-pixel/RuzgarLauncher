@@ -284,22 +284,34 @@ function initSkinPreview() {
 
 function setAccount() {
   const cfg = S.boot.config || {};
-  const nick = cfg.nick || 'Oyuncu';
+  const auth = authState();
+  const nick = auth.username || cfg.nick || 'Oyuncu';
   const skin = S.boot.skin || { exists: false, url: '' };
   const busy = !!S.skinUploading;
   const exists = !!skin.exists;
+  const loggedIn = !!auth.authenticated;
+  const created = auth.created_at ? fmtDate(auth.created_at) : '';
   setTimeout(initSkinPreview, 0);
+  const head = loggedIn
+    ? '<div class="set-card pad">' +
+        '<div class="acct-box"><div class="avatar-big" id="setAcctAvatar">' + esc(initials(nick)) + '</div>' +
+          '<div class="ab-info"><div class="ab-name" id="setAcctName">' + esc(nick) + '</div>' +
+          '<div class="ab-sub">RuzgarMC hesabı · <span class="badge green" style="vertical-align:middle">' + ic('check', 11) + ' Giriş yapıldı</span>' + (created ? ' · ' + esc(created) + ' tarihinde oluşturuldu' : '') + '</div></div>' +
+          '<button class="btn ghost sm" data-action="auth-logout">' + ic('logout', 14) + ' Çıkış Yap</button></div>' +
+        '<div class="field" style="margin-top:14px"><label>Oyuncu adı (nick)</label>' +
+          '<div class="inline-form"><input class="input" id="setNickInput" value="' + esc(nick) + '" readonly disabled>' +
+          '<span class="badge accent">Hesaba bağlı</span></div>' +
+          '<div class="hint">Oyuncu adın hesabından gelir; oyun içinde ve sunucularda bu adla görünürsün. Başka bir adla oynamak için çıkış yapıp o isimle kayıt ol ya da giriş yap.</div></div>' +
+      '</div>'
+    : '<div class="set-card pad">' +
+        '<div class="acct-box"><div class="avatar-big">' + ic('user', 24) + '</div>' +
+          '<div class="ab-info"><div class="ab-name">Giriş yapılmadı</div>' +
+          '<div class="ab-sub">Devam etmek için bir kullanıcı adıyla giriş yap ya da kayıt ol.</div></div>' +
+          '<button class="btn primary sm" data-action="auth-show">' + ic('login', 14) + ' Giriş / Kayıt</button></div>' +
+      '</div>';
   return '<div class="set-h">' + ic('user', 20) + ' Hesap</div>' +
-    '<p class="set-hint">RuzgarMC şu anda çevrimdışı (offline) hesapla çalışır: sunuculara seçtiğin oyuncu adıyla bağlanırsın. Orijinal hesap girişi (Microsoft) henüz yok.</p>' +
-    '<div class="set-card pad">' +
-      '<div class="acct-box"><div class="avatar-big" id="setAcctAvatar">' + esc(initials(nick)) + '</div>' +
-        '<div class="ab-info"><div class="ab-name" id="setAcctName">' + esc(nick) + '</div>' +
-        '<div class="ab-sub">Çevrimdışı hesap · <span class="badge amber" style="vertical-align:middle">Offline</span></div></div></div>' +
-      '<div class="field" style="margin-top:14px"><label>Oyuncu adı (nick)</label>' +
-        '<div class="inline-form"><input class="input" id="setNickInput" value="' + esc(nick) + '" maxlength="16" autocomplete="off" spellcheck="false" placeholder="OyuncuAdi">' +
-        '<button class="btn primary" data-action="save-nick">' + ic('check', 15) + ' Kaydet</button></div>' +
-        '<div class="hint">1–16 karakter. Yalnızca harf, rakam ve alt çizgi (_) kullanılabilir. Bu ad oyun içinde ve sunucularda görünür. Adı değiştirdiğinde skin dosyası da yeni ada kopyalanır.</div></div>' +
-    '</div>' +
+    '<p class="set-hint">RuzgarMC hesabı yalnızca bir kullanıcı adından oluşur; şifre yoktur. Hesaplar bu bilgisayarda saklanır ve bir isim burada ikinci kez alınamaz. Orijinal Microsoft hesabı girişi henüz yoktur.</p>' +
+    head +
     '<div class="set-card pad skin-card">' +
       '<div class="set-row-title" style="margin-bottom:10px">' + ic('image', 16) + ' Karakter skini</div>' +
       '<div class="skin-box">' +
@@ -325,8 +337,8 @@ function setAccount() {
       '</div>' +
     '</div>' +
     '<div class="set-card pad">' +
-      '<div class="set-row-title" style="margin-bottom:5px">Çevrimdışı hesap ne demek?</div>' +
-      '<div class="set-row-desc">Offline modda oyun, premium doğrulaması yapmadan başlatılır. Bu sayede kendi sunucuna (online-mode=false) veya çevrimdışı sunuculara rahatça bağlanabilirsin. Adını değiştirdiğinde oyun içi görünen adın da bir sonraki açılışta değişir.</div>' +
+      '<div class="set-row-title" style="margin-bottom:5px">Hesap ve çevrimdışı oyun ne demek?</div>' +
+      '<div class="set-row-desc">RuzgarMC hesabı başlatıcıya giriş içindir; oyun çevrimdışı (offline) modda başlatılır ve premium doğrulaması yapılmaz. Bu sayede kendi sunucuna (online-mode=false) veya çevrimdışı sunuculara rahatça bağlanabilirsin. Oyuncu adın hesabından gelir; hesap değiştirdiğinde oyun içi görünen adın da bir sonraki açılışta değişir ve skin dosyası yeni ada taşınır.</div>' +
     '</div>';
 }
 

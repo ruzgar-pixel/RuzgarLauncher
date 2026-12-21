@@ -52,6 +52,8 @@ const ICONS = {
   gamepad: '<path d="M6 11h4M8 9v4"/><circle cx="15.5" cy="10.5" r="1"/><circle cx="17.5" cy="13" r="1"/><path d="M7 6h10a5 5 0 0 1 5 5v2a4 4 0 0 1-7 2.6L13 14h-2l-2 1.6A4 4 0 0 1 2 13v-2a5 5 0 0 1 5-5z"/>',
   link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
   heart: '<path d="M12 20s-7-4.4-9.2-8.4C1.2 8.5 3 5 6.4 5c2 0 3.5 1.1 4.6 2.6C12.1 6.1 13.6 5 15.6 5 19 5 20.8 8.5 21.2 11.6 19 15.6 12 20 12 20z"/>',
+  login: '<path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
+  logout: '<path d="M14 7l5 5-5 5"/><path d="M19 12H9"/><path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/>',
 };
 
 function ic(name, size = 18) {
@@ -174,6 +176,7 @@ const S = {
   confirmCb: null,
   modalKind: null,
   starsOn: true,
+  authTab: 'login', authError: null, authBusy: false, authDraft: '',
 };
 
 /* ---------------------------------------------------------------- toast */
@@ -283,6 +286,70 @@ async function refreshBoot(rerender = true) {
   } catch (e) { return null; }
 }
 
+function authState() {
+  return (S.boot && S.boot.auth) || { authenticated: false, username: null, account_count: 0 };
+}
+function authOverlayHtml() {
+  const tab = S.authTab === 'signup' ? 'signup' : 'login';
+  const busy = !!S.authBusy;
+  const err = S.authError;
+  const isLogin = tab === 'login';
+  return '<div class="auth-screen" role="dialog" aria-modal="true" aria-label="RuzgarMC giriş ekranı">' +
+    '<div class="auth-card">' +
+      '<div class="auth-brand"><div class="auth-logo">R</div>' +
+        '<div><div class="auth-title">RuzgarMC</div><div class="auth-sub">Minecraft Java Launcher</div></div></div>' +
+      '<h2 class="auth-h">' + (isLogin ? 'Tekrar hoş geldin!' : 'Yeni hesap oluştur') + '</h2>' +
+      '<p class="auth-p">' + (isLogin
+        ? 'Daha önce kayıt olduğun kullanıcı adını yaz ve giriş yap.'
+        : 'Sadece bir kullanıcı adı seç; şifre yok. Bu isim oyun içinde de görünür.') + '</p>' +
+      '<div class="auth-tabs" role="tablist">' +
+        '<button type="button" class="auth-tab' + (isLogin ? ' active' : '') + '" data-action="auth-tab" data-tab="login" role="tab" aria-selected="' + (isLogin ? 'true' : 'false') + '">' + ic('login', 15) + ' Giriş Yap</button>' +
+        '<button type="button" class="auth-tab' + (!isLogin ? ' active' : '') + '" data-action="auth-tab" data-tab="signup" role="tab" aria-selected="' + (!isLogin ? 'true' : 'false') + '">' + ic('user', 15) + ' Kayıt Ol</button>' +
+      '</div>' +
+      '<div class="field auth-field"><label for="authName">Kullanıcı adı</label>' +
+        '<input class="input auth-input" id="authName" value="' + esc(S.authDraft || '') + '" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="OyuncuAdi"' + (busy ? ' disabled' : '') + '>' +
+        '<div class="hint">3–16 karakter. Yalnızca harf, rakam ve alt çizgi (_). Şifre yok — sadece isim.</div></div>' +
+      (err ? '<div class="auth-msg error" id="authMsg" role="alert">' + ic('alert', 15) + '<span>' + esc(err) + '</span></div>' : '<div class="auth-msg" id="authMsg"></div>') +
+      '<button type="button" class="btn primary auth-submit" data-action="auth-submit" id="authSubmit"' + (busy ? ' disabled' : '') + '>' +
+        (busy ? '<span class="spinner"></span> Lütfen bekle...' : (isLogin ? ic('login', 16) + ' Giriş Yap' : ic('user', 16) + ' Kayıt Ol ve Başla')) + '</button>' +
+      '<div class="auth-note">' + ic('shield', 15) + '<span>Hesaplar bu bilgisayarda saklanır ve bir kullanıcı adı bu bilgisayarda ikinci kez alınamaz. Farklı bir bilgisayarda aynı ismi başka biri seçebilir.</span></div>' +
+    '</div>' +
+  '</div>';
+}
+function showAuthScreen(focus = true) {
+  const root = document.getElementById('authRoot');
+  if (!root) return;
+  root.innerHTML = authOverlayHtml();
+  root.classList.remove('hidden');
+  if (focus) { const inp = document.getElementById('authName'); if (inp) { try { inp.focus(); } catch (e) { /* yoksay */ } } }
+}
+function hideAuthScreen() {
+  const root = document.getElementById('authRoot');
+  if (!root) return;
+  root.classList.add('hidden');
+  root.innerHTML = '';
+}
+function authRefreshOverlay() {
+  const root = document.getElementById('authRoot');
+  if (!root || root.classList.contains('hidden')) return;
+  const prev = document.getElementById('authName');
+  const pos = prev ? prev.selectionStart : null;
+  root.innerHTML = authOverlayHtml();
+  const inp = document.getElementById('authName');
+  if (inp) {
+    try { inp.focus(); if (pos != null) inp.setSelectionRange(pos, pos); } catch (e) { /* yoksay */ }
+  }
+}
+function syncAuthGate() {
+  const a = authState();
+  if (a.authenticated) { hideAuthScreen(); return; }
+  S.authTab = (a.account_count > 0) ? 'login' : 'signup';
+  S.authError = null;
+  S.authBusy = false;
+  S.authDraft = '';
+  showAuthScreen();
+}
+
 async function boot() {
   hydrateIcons();
   initStars();
@@ -290,6 +357,7 @@ async function boot() {
   try {
     const data = await api('/api/bootstrap');
     updateBoot(data);
+    syncAuthGate();
     ensureVersions().catch(() => {});
   } catch (e) {
     document.getElementById('view').innerHTML =
