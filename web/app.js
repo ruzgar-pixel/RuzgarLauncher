@@ -439,6 +439,7 @@ function handleAction(action, el, ev) {
     case 'srv-plugins': openServerContent(ds.id, 'plugin'); return;
     case 'srv-content': openServerContent(ds.id, ds.type || 'plugin'); return;
     case 'srv-add-mod': openServerModGuide(ds.id); return;
+    case 'srv-convert-forge': serverConvertToForge(ds.id); return;
     case 'srv-convert-fabric': serverConvertToFabric(ds.id); return;
     case 'srv-delete': serverDelete(ds.id); return;
     case 'srv-cmd-send': sendServerCommand(); return;
@@ -719,7 +720,7 @@ function handleChange(el) {
       const f = S.serverForm; if (!f) return;
       const key = ds.key;
       if (key === 'software') { f.software = el.value; const hint = document.getElementById('srvfSwHint'); if (hint) hint.innerHTML = srvSoftwareHintHtml(f); return; }
-      if (key === 'version') { f.version = el.value.trim(); return; }
+      if (key === 'version') { f.version = el.value.trim(); updateServerFormHints(); return; }
       if (key === 'port') {
         f.port = el.value;
         const hintEl = document.getElementById('srvfPortHint');
@@ -820,6 +821,7 @@ function handleInput(el) {
         if (hintEl) hintEl.textContent = '127.0.0.1:' + (val || '25565');
         return;
       }
+      if (key === 'version') { f.version = val.trim(); updateServerFormHints(); return; }
       if (key === 'max_players') { f.max_players = val; return; }
       f[key] = val;
       return;

@@ -208,7 +208,8 @@ DEFAULT_CONFIG = {
 THEMES = ("cyan", "purple", "pink", "green", "orange")
 RAM_VALUES = ("1G", "2G", "3G", "4G", "6G", "8G", "12G", "16G")
 START_VIEWS = ("home", "mods", "servers", "versions", "downloads")
-SERVER_SOFTWARE_LABELS = {"vanilla": "Vanilla", "paper": "Paper", "fabric": "Fabric"}
+SERVER_SOFTWARE_LABELS = {"vanilla": "Vanilla", "paper": "Paper", "fabric": "Fabric", "forge": "Forge"}
+SERVER_MOD_SOFTWARES = ("fabric", "forge")
 SAFE_TOP_DIRS = {"mods", "resourcepacks", "shaderpacks", "config", "defaultconfigs",
                  "kubejs", "scripts", "global_packs", "datapacks"}
 UPLOAD_LIMITS = {"mod": 350 * 1024 * 1024, "plugin": 350 * 1024 * 1024,
@@ -217,6 +218,95 @@ UPLOAD_LIMITS = {"mod": 350 * 1024 * 1024, "plugin": 350 * 1024 * 1024,
 ZIP_CONTENT_TYPES = ("mod", "plugin", "resourcepack", "shader", "datapack", "modpack")
 RAW_UPLOAD_ROUTES = ("/api/content/upload", "/api/skin/upload", "/api/screenshots/upload")
 ACCOUNT_NAME_RE = re.compile(r"^[A-Za-z0-9_]{3,16}$")
+
+
+def _mc_release_tuple(version):
+    """'1.12.2' gibi resmi sürüm kimliğini (1, 12, 2) demetine çevirir; snapshot'larda None döner."""
+    m = re.match(r"^(\d+)\.(\d+)(?:\.(\d+))?$", str(version or "").strip())
+    if not m:
+        return None
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
+
+
+def _fabric_supports_mc(version):
+    """Fabric resmi olarak Minecraft 1.14+ sürümlerini destekler; snapshot'larda karar Fabric meta'ya kalır."""
+    t = _mc_release_tuple(version)
+    return True if t is None else t >= (1, 14, 0)
+
+
+def _forge_server_launch_target(sdir, mc, lv):
+    """Kurulu Forge sunucusunun başlatma hedefi: ('jar', ad) | ('args', göreli yol) | None."""
+    sdir = Path(sdir)
+    for name in ("forge-%s-%s.jar" % (mc, lv), "forge-%s-%s-%s.jar" % (mc, lv, mc)):
+        if (sdir / name).is_file():
+            return ("jar", name)
+    args_name = "win_args.txt" if engine.IS_WIN else "unix_args.txt"
+    args_rel = "libraries/net/minecraftforge/forge/%s-%s/%s" % (mc, lv, args_name)
+    if (sdir / args_rel).is_file():
+        return ("args", args_rel)
+    skip = ("universal", "installer", "sources", "javadoc", "shim")
+    try:
+        candidates = []
+        for p in sdir.glob("forge-*.jar"):
+            low = p.name.lower()
+            if any(x in low for x in skip):
+                continue
+            if ("%s-%s" % (mc, lv)).lower() in low:
+                candidates.append(p.name)
+        if candidates:
+            return ("jar", sorted(candidates, key=len)[0])
+    except OSError:
+        pass
+    return None
+
+
+def _run_forge_server_installer(java, installer, sdir, log=None, progress=None, label="Forge sunucusu yükleyicisi"):
+    """Forge installer'ını --installServer ile sunucu klasöründe çalıştırır; çıktıyı günlüğe aktarır."""
+    cmd = [java, "-jar", str(installer), "--installServer"]
+    kwargs = {}
+    if engine.IS_WIN:
+        kwargs["creationflags"] = 0x08000000
+    proc = subprocess.Popen(
+        cmd, cwd=str(sdir), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
+        bufsize=1, **kwargs)
+    tail = deque(maxlen=12)
+
+    def reader():
+        try:
+            for line in proc.stdout:  # type: ignore[union-attr]
+                text = line.rstrip("\r\n")
+                if not text.strip():
+                    continue
+                tail.append(text.strip())
+                if log:
+                    log("  [Forge] " + text.strip()[:300])
+        except Exception:  # noqa: BLE001
+            pass
+
+    rt = threading.Thread(target=reader, daemon=True)
+    rt.start()
+    deadline = time.time() + 1500
+    try:
+        while proc.poll() is None:
+            if progress is not None:
+                progress.check()
+            if time.time() > deadline:
+                raise RuntimeError("%s zaman aşımına uğradı." % label)
+            time.sleep(0.25)
+        rt.join(timeout=2)
+    except BaseException:
+        try:
+            if proc.poll() is None:
+                proc.kill()
+        except Exception:  # noqa: BLE001
+            pass
+        raise
+    code = proc.returncode
+    if code != 0:
+        raise RuntimeError("%s başarısız oldu (kod %s): %s" % (
+            label, code, " | ".join(list(tail)[-6:]) or "çıktı yok"))
+    return code
 
 
 def _utc_now():
@@ -1381,9 +1471,9 @@ class App:
                 raise ApiError("Bu sunucu yazılımı eklenti desteklemiyor. Eklentiler için sunucuyu Paper olarak ayarla.")
             return self.server_dir(server_id), mc, "paper", {"server_id": server_id}
         if ptype == "mod":
-            if software != "fabric":
-                raise ApiError("Bu sunucu yazılımı mod desteklemiyor. Sunucu modları için sunucuyu Fabric olarak ayarla.")
-            return self.server_dir(server_id), mc, "fabric", {"server_id": server_id}
+            if software not in SERVER_MOD_SOFTWARES:
+                raise ApiError("Bu sunucu yazılımı mod desteklemiyor. Sunucu modları için sunucuyu Fabric veya Forge olarak ayarla.")
+            return self.server_dir(server_id), mc, software, {"server_id": server_id}
         if ptype == "datapack":
             # Veri paketleri sunucunun dünyasına (level-name/datapacks) kurulur.
             return self.server_dir(server_id) / self._server_level_name(server_id), mc, "datapack", {"server_id": server_id}
@@ -1439,7 +1529,7 @@ class App:
         if srv is not None:
             software = srv.get("software") or "vanilla"
             out.update({
-                "supports_mods": software == "fabric",
+                "supports_mods": software in SERVER_MOD_SOFTWARES,
                 "supports_plugin": software == "paper",
                 "supports_plugins": software == "paper",
                 "server_name": srv.get("name") or "",
@@ -1742,7 +1832,7 @@ class App:
     def _server_content_counts(self, server_id, software):
         sdir = self.server_dir(server_id)
         counts = {"mod": 0, "plugin": 0, "datapack": 0}
-        if software == "fabric":
+        if software in SERVER_MOD_SOFTWARES:
             counts["mod"] = self._count_dir_files(sdir / "mods", "*.jar")
         elif software == "paper":
             counts["plugin"] = self._count_dir_files(sdir / "plugins", "*.jar")
@@ -1810,7 +1900,7 @@ class App:
             software = s.get("software") or "vanilla"
             out["plugin_capable"] = software == "paper"
             out["supports_plugins"] = software == "paper"
-            out["supports_mods"] = software == "fabric"
+            out["supports_mods"] = software in SERVER_MOD_SOFTWARES
             out["level_name"] = self._server_level_name(s["id"])
             out["content_counts"] = self._server_content_counts(s["id"], software)
             out["directory"] = str(self.server_dir(s["id"]))
@@ -1878,6 +1968,8 @@ class App:
         version = str(pick("version", "") or "").strip()
         if not version or not re.match(r"^[A-Za-z0-9._\-]{1,40}$", version):
             raise ApiError("Geçerli bir Minecraft sürümü gir (ör. 1.21.1).")
+        if software == "fabric" and not _fabric_supports_mc(version):
+            raise ApiError("Fabric, Minecraft %s sürümünü desteklemiyor (Fabric resmi olarak Minecraft 1.14 ve sonrası için yayınlanır). Bu sürümde modlu sunucu için Forge'u seç." % version)
         try:
             port = int(pick("port", 25565))
         except Exception:  # noqa: BLE001
@@ -2161,6 +2253,7 @@ class App:
             job.message = "Java %s kontrol ediliyor..." % major
             java, _jm = engine.ensure_java(self.core, component, major, progress=prog, log=job.log,
                                            config_java=self.config.get("java_path"), workers=min(workers, 6))
+            forge_launch = None
             # Sunucu jar'ı
             if software == "vanilla":
                 dl = (vjson.get("downloads") or {}).get("server") or {}
@@ -2179,7 +2272,7 @@ class App:
                     builds = _http_json("https://fill.papermc.io/v3/projects/paper/versions/%s/builds" % mc)
                 except HTTPError as e:
                     if e.code == 404:
-                        raise RuntimeError("Paper, Minecraft %s sürümü için yayınlanmıyor. Ayarlardan sürümü değiştir veya Vanilla/Fabric seç." % mc)
+                        raise RuntimeError("Paper, Minecraft %s sürümü için yayınlanmıyor. Ayarlardan sürümü değiştir veya Vanilla/Fabric/Forge seç." % mc)
                     raise RuntimeError("Paper API'sine ulaşılamadı: %s" % e)
                 except Exception as e:  # noqa: BLE001
                     raise RuntimeError("Paper API'sine ulaşılamadı: %s" % e)
@@ -2205,13 +2298,19 @@ class App:
                                      sha256=(dl.get("checksums") or {}).get("sha256"))
                 prog.file_done()
             elif software == "fabric":
+                if not _fabric_supports_mc(mc):
+                    raise RuntimeError("Fabric, Minecraft %s sürümünü desteklemiyor (Fabric resmi olarak Minecraft 1.14 ve sonrası için yayınlanır). Bu sürümde modlu sunucu için Forge'u seç." % mc)
                 job.message = "Fabric yükleyici bilgileri alınıyor..."
                 try:
                     loaders = _http_json("https://meta.fabricmc.net/v2/versions/loader/%s" % mc)
+                except HTTPError as e:
+                    if e.code in (400, 404):
+                        raise RuntimeError("Fabric, Minecraft %s sürümünü desteklemiyor (Fabric resmi olarak Minecraft 1.14 ve sonrası için yayınlanır). Bu sürümde modlu sunucu için Forge'u seç." % mc)
+                    raise RuntimeError("Fabric sürümleri alınamadı (%s): %s" % (mc, e))
                 except Exception as e:  # noqa: BLE001
                     raise RuntimeError("Fabric sürümleri alınamadı (%s): %s" % (mc, e))
                 if not loaders:
-                    raise RuntimeError("Fabric, Minecraft %s sürümünü desteklemiyor." % mc)
+                    raise RuntimeError("Fabric, Minecraft %s sürümünü desteklemiyor. Bu sürümde modlu sunucu için Forge'u seç." % mc)
                 loader_v = (loaders[0].get("loader") or {}).get("version")
                 try:
                     insts = _http_json("https://meta.fabricmc.net/v2/versions/installer")
@@ -2235,6 +2334,68 @@ class App:
                 job.log("İndiriliyor: Fabric yükleyici %s (kurulum %s)" % (loader_v, installer_v))
                 engine.download_file(url, sdir / jar_name, None, None, progress=prog, timeout=240)
                 prog.file_done()
+            elif software == "forge":
+                job.message = "Forge sürümü aranıyor..."
+                try:
+                    fvers = engine.list_loader_versions("forge", mc)
+                except Exception as e:  # noqa: BLE001
+                    raise RuntimeError("Forge, Minecraft %s sürümü için bulunamadı (%s). Ayarlardan farklı bir sürüm seç veya Vanilla/Paper/Fabric kullan." % (mc, e))
+                if not fvers:
+                    raise RuntimeError("Forge, Minecraft %s sürümü için yayınlanmıyor. Ayarlardan farklı bir sürüm seç veya Vanilla/Paper/Fabric kullan." % mc)
+                lv = next((v["version"] for v in fvers if v.get("stable")), fvers[0]["version"])
+                forge_launch = _forge_server_launch_target(sdir, mc, lv)
+                if forge_launch is None:
+                    # Eski Forge yükleyicileri (1.12.2 ve öncesi) vanilla sunucu jar'ını kendi
+                    # sabit launcher.mojang.com adresinden indirmeye çalışır; bu adres artık
+                    # yanıt vermediği için jar'ı güncel Mojang adresinden indirip
+                    # minecraft_server.<sürüm>.jar olarak hazırlıyoruz (yükleyici bulursa tekrar indirmez).
+                    legacy_t = _mc_release_tuple(mc)
+                    dl_srv = (vjson.get("downloads") or {}).get("server") or {}
+                    if (legacy_t is None or legacy_t < (1, 13, 0)) and dl_srv.get("url"):
+                        vanilla_dst = sdir / ("minecraft_server.%s.jar" % mc)
+                        if not vanilla_dst.exists():
+                            job.message = "Minecraft %s sunucu jar'ı hazırlanıyor..." % mc
+                            job.log("İndiriliyor: Minecraft %s sunucu jar'ı (Forge yükleyicisi için)" % mc)
+                            engine.download_file(dl_srv["url"], vanilla_dst, dl_srv.get("sha1"),
+                                                 dl_srv.get("size") or None, progress=prog, timeout=240)
+                            prog.file_done()
+                    job.message = "Forge yükleyicisi indiriliyor (%s)..." % lv
+                    url = "%s/net/minecraftforge/forge/%s-%s/forge-%s-%s-installer.jar" % (
+                        engine.FORGE_MAVEN, mc, lv, mc, lv)
+                    installer = self.core.cache_dir / "installers" / (
+                        "forge-server-%s-%s-installer.jar" % (mc, lv))
+                    installer.parent.mkdir(parents=True, exist_ok=True)
+                    job.log("İndiriliyor: Forge %s yükleyicisi (Minecraft %s)" % (lv, mc))
+                    try:
+                        engine.download_file(url, installer, timeout=240)
+                    except Exception as e:  # noqa: BLE001
+                        raise RuntimeError("Forge yükleyicisi indirilemedi (%s): %s" % (lv, e))
+                    job.message = "Forge sunucusu kuruluyor (%s)..." % lv
+                    job.log("Forge %s sunucusu kuruluyor (Java %s)..." % (lv, _jm))
+                    # Forge yükleyicisi kütüphaneleri tek tek indirir ve okuma zaman aşımında
+                    # tüm kurulumu iptal eder; indirilenler korunduğu için birkaç kez denenir.
+                    last_err = None
+                    for attempt in range(1, 4):
+                        try:
+                            _run_forge_server_installer(java, installer, sdir, log=job.log, progress=prog,
+                                                        label="Forge %s sunucusu yükleyicisi" % lv)
+                            last_err = None
+                            break
+                        except RuntimeError as e:
+                            last_err = e
+                            if attempt < 3:
+                                job.log("Forge yükleyicisi %d. denemede tamamlanamadı (geçici indirme zaman aşımı olabilir); %d. deneme..." % (attempt, attempt + 1))
+                                job.message = "Forge kurulumu yeniden deneniyor (%d/3)..." % (attempt + 1)
+                                time.sleep(2.0)
+                    if last_err is not None:
+                        raise last_err
+                    forge_launch = _forge_server_launch_target(sdir, mc, lv)
+                    if forge_launch is None:
+                        raise RuntimeError("Forge sunucusu kurulumu tamamlanamadı (başlatma dosyası bulunamadı). Günlüğü kontrol et.")
+                    job.log("Forge %s sunucusu hazır (%s)." % (lv, forge_launch[1]))
+                else:
+                    job.log("Kurulu Forge %s sunucusu bulundu; yükleyici atlanıyor." % lv)
+                prog.check()
             else:
                 raise RuntimeError("Bilinmeyen sunucu yazılımı.")
             prog.check()
@@ -2242,7 +2403,14 @@ class App:
                 raise RuntimeError("Port %d şu anda kullanımda. Sunucu ayarlarından farklı bir port seç." % port)
             self._write_server_properties(srv)
             ram = str(srv.get("ram") or "2G").upper()
-            cmd = [java, "-Xms512M", "-Xmx" + ram, "-jar", jar_name, "nogui"]
+            if software == "forge":
+                mode, target = forge_launch
+                if mode == "jar":
+                    cmd = [java, "-Xms512M", "-Xmx" + ram, "-jar", target, "nogui"]
+                else:
+                    cmd = [java, "-Xms512M", "-Xmx" + ram, "@" + target, "nogui"]
+            else:
+                cmd = [java, "-Xms512M", "-Xmx" + ram, "-jar", jar_name, "nogui"]
             job.log("Komut: %s" % " ".join(('"%s"' % c if " " in c else c) for c in cmd))
             log_path = sdir / "logs" / "ruzgar-latest.log"
             try:
@@ -3030,9 +3198,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError("Bu sunucu yazılımı eklenti desteklemiyor. Eklentiler için sunucuyu Paper olarak ayarla.")
                 return "paper", mc
             if ptype == "mod":
-                if software != "fabric":
-                    raise ApiError("Bu sunucu yazılımı mod desteklemiyor. Sunucu modları için sunucuyu Fabric olarak ayarla.")
-                return "fabric", mc
+                if software not in SERVER_MOD_SOFTWARES:
+                    raise ApiError("Bu sunucu yazılımı mod desteklemiyor. Sunucu modları için sunucuyu Fabric veya Forge olarak ayarla.")
+                return software, mc
             if ptype == "datapack":
                 return "datapack", mc
             raise ApiError("Bu içerik türü sunuculara kurulamaz.")

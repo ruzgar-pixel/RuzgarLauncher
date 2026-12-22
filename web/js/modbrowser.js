@@ -37,7 +37,7 @@ const MB_TYPE_META = {
 };
 
 const MB_NOTES = {
-  mod: 'Kur dediğinde seçilen sürüm ve zorunlu bağımlılıkları örneğinin <span class="mono">mods/</span> klasörüne (ya da hedef bir Fabric sunucusuysa sunucunun <span class="mono">mods/</span> klasörüne) indirilir. Mevcut dünyaların etkilenmez; modu dilediğin zaman devre dışı bırakabilirsin. Sunucu çalışırken kurarsan değişikliğin etkili olması için sunucuyu yeniden başlatman gerekir.',
+  mod: 'Kur dediğinde seçilen sürüm ve zorunlu bağımlılıkları örneğinin <span class="mono">mods/</span> klasörüne (ya da hedef bir Fabric / Forge sunucusuysa sunucunun <span class="mono">mods/</span> klasörüne) indirilir. Mevcut dünyaların etkilenmez; modu dilediğin zaman devre dışı bırakabilirsin. Sunucu çalışırken kurarsan değişikliğin etkili olması için sunucuyu yeniden başlatman gerekir.',
   resourcepack: 'Kur dediğinde seçilen paket örneğinin <span class="mono">resourcepacks/</span> klasörüne indirilir. Oyun içinde <b>Seçenekler → Kaynak Paketleri</b> bölümünden etkinleştirilir. Bazı paketler ek mod (ör. Continuity, Entity Texture Features) isteyebilir.',
   shader: 'Kur dediğinde paket örneğinin <span class="mono">shaderpacks/</span> klasörüne indirilir. Oyun içinde <b>Iris</b> (Fabric/NeoForge) veya <b>OptiFine</b> shader ayarlarından etkinleştirilir; bu modlardan biri kurulu değilse shader çalışmaz.',
   datapack: 'Örnekte kuruluysa paket örneğinin <span class="mono">datapacks/</span> klasörüne indirilir ve oyuna başlarken mevcut dünyaların <span class="mono">datapacks/</span> klasörüne kopyalanır. Hedef bir sunucuysa doğrudan sunucunun dünyasının <span class="mono">datapacks/</span> klasörüne iner. Yeni bir dünyada oyun içinden <span class="mono">/datapack enable</span> ile etkinleştirebilirsin; sunucu çalışırken <span class="mono">/reload</span> veya yeniden başlatma gerekir.',
@@ -120,7 +120,7 @@ function openModBrowser(opts = {}) {
       }
     } else if (type === 'mod') {
       if (!srv || !srv.supports_mods) {
-        toast('Sunucu modları için Fabric yazılımlı bir yerel sunucu gerekir.', 'error', 4200);
+        toast('Sunucu modları için Fabric veya Forge yazılımlı bir yerel sunucu gerekir.', 'error', 4200);
         return;
       }
     } else if (!srv) {
@@ -130,7 +130,7 @@ function openModBrowser(opts = {}) {
     st = {
       type, instId: '', serverId: srv.id, targetName: srv.name || 'Sunucu',
       mc: srv.version || '',
-      loaderLabel: type === 'plugin' ? 'Paper' : (srv.software_label || (type === 'mod' ? 'Fabric' : '')),
+      loaderLabel: type === 'plugin' ? 'Paper' : (srv.software_label || (type === 'mod' ? (srv.software === 'forge' ? 'Forge' : 'Fabric') : '')),
     };
   } else {
     const inst = curInst();

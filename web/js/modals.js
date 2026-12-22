@@ -451,7 +451,7 @@ function setNetwork() {
       '<div class="kv"><span class="k">İçerik (Modrinth)</span><span class="v mono">api.modrinth.com · cdn.modrinth.com</span></div>' +
       '<div class="kv"><span class="k">Fabric / Quilt</span><span class="v mono">meta.fabricmc.net · meta.quiltmc.org</span></div>' +
       '<div class="kv"><span class="k">Forge / NeoForge</span><span class="v mono">files.minecraftforge.net · maven.neoforged.net</span></div>' +
-      '<div class="kv"><span class="k">Yerel sunucu</span><span class="v mono">fill.papermc.io · meta.fabricmc.net</span></div>' +
+      '<div class="kv"><span class="k">Yerel sunucu</span><span class="v mono">fill.papermc.io · meta.fabricmc.net · maven.minecraftforge.net</span></div>' +
       '<div class="kv"><span class="k">Skin (CustomSkinLoader)</span><span class="v mono">github.com · raw.githubusercontent.com</span></div>' +
     '</div>';
 }
@@ -540,7 +540,7 @@ function setAbout() {
   return '<div class="set-h">' + ic('info', 20) + ' Hakkında</div>' +
     '<div class="set-card pad"><div class="about-card">' +
       '<div class="about-logo">R</div><h3>RuzgarMC Launcher</h3>' +
-      '<p>Kendi sunucun ve bilgisayarın için tasarlanmış modern Minecraft başlatıcısı. Tüm sürümler, Fabric / Forge / Quilt / NeoForge yükleyicileri, Modrinth üzerinden mod / mod paketi / kaynak paketi / shader / veri paketi / eklenti kurulumu, karakter skini değiştirme, kendi yerel sunucunu barındırma (Vanilla, Paper, Fabric) ve otomatik Java indirme tek yerde.</p>' +
+      '<p>Kendi sunucun ve bilgisayarın için tasarlanmış modern Minecraft başlatıcısı. Tüm sürümler, Fabric / Forge / Quilt / NeoForge yükleyicileri, Modrinth üzerinden mod / mod paketi / kaynak paketi / shader / veri paketi / eklenti kurulumu, karakter skini değiştirme, kendi yerel sunucunu barındırma (Vanilla, Paper, Fabric, Forge) ve otomatik Java indirme tek yerde.</p>' +
       '<div class="about-links">' +
         '<span class="badge accent">Sürüm v' + esc(S.boot.version) + '</span><span class="badge gray">Python + Web</span><span class="badge gray">MIT Lisansı</span>' +
       '</div>' +

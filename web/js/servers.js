@@ -4,10 +4,17 @@
    ========================================================================== */
 
 const SERVER_SOFTWARE_INFO = {
-  vanilla: { name: 'Vanilla', ic: 'layers', hint: 'Modsuz, eklentisiz resmi Mojang sunucusu. Veri paketleri (datapacks) kurulabilir; mod veya eklenti yüklenemez. Mod eklemek için sunucu kartındaki Mod Ekle düğmesiyle Fabric\'e geçebilirsin.' },
-  paper: { name: 'Paper', ic: 'zap', hint: 'Eklenti (plugin) destekler: Bukkit / Spigot / Paper eklentileri çalışır. Eklenti ve veri paketlerini Modrinth\'ten kurabilirsin. Mod eklemek istersen Mod Ekle düğmesiyle Fabric\'e geçebilirsin. İlk başlatmada Java ve Paper sunucu jar\'ı otomatik indirilir.' },
-  fabric: { name: 'Fabric', ic: 'sparkles', hint: 'Fabric modlarıyla sunucu. Sunucu kartındaki Mod Ekle düğmesiyle Modrinth\'ten mod, ayrıca veri paketi kurabilirsin. İlk başlatmada Fabric Server Launcher ve vanilla sunucu indirilir.' },
+  vanilla: { name: 'Vanilla', ic: 'layers', hint: 'Modsuz, eklentisiz resmi Mojang sunucusu. Veri paketleri (datapacks) kurulabilir; mod veya eklenti yüklenemez. Mod eklemek için sunucu kartındaki Mod Ekle düğmesiyle Forge veya Fabric\'e geçebilirsin.' },
+  paper: { name: 'Paper', ic: 'zap', hint: 'Eklenti (plugin) destekler: Bukkit / Spigot / Paper eklentileri çalışır. Eklenti ve veri paketlerini Modrinth\'ten kurabilirsin. Mod eklemek istersen Mod Ekle düğmesi Forge veya Fabric\'e geçiş seçeneği sunar. İlk başlatmada Java ve Paper sunucu jar\'ı otomatik indirilir.' },
+  fabric: { name: 'Fabric', ic: 'sparkles', hint: 'Fabric modlarıyla sunucu (Minecraft 1.14 ve sonrası). Sunucu kartındaki Mod Ekle düğmesiyle Modrinth\'ten mod, ayrıca veri paketi kurabilirsin. İlk başlatmada Fabric Server Launcher ve vanilla sunucu indirilir.' },
+  forge: { name: 'Forge', ic: 'wrench', hint: 'Forge modlarıyla sunucu; 1.12.2 dâhil eski sürümleri destekler. Sunucu kartındaki Mod Ekle düğmesiyle Modrinth\'ten Forge modu kurabilir veya kendi .jar dosyanı yükleyebilirsin. İlk başlatmada resmi Forge yükleyicisi indirilip sunucu klasörüne kurulur; uygun Java sürümü otomatik indirilir.' },
 };
+function srvFabricSupported(version) {
+  const m = /^(\d+)\.(\d+)(?:\.(\d+))?$/.exec(String(version || '').trim());
+  if (!m) return true;
+  const t = [Number(m[1]), Number(m[2]), Number(m[3] || 0)];
+  return t[0] > 1 || (t[0] === 1 && t[1] >= 14);
+}
 const SRV_GAMEMODES = [['survival', 'Hayatta Kalma (survival)'], ['creative', 'Yaratıcı (creative)'], ['adventure', 'Macera (adventure)'], ['spectator', 'İzleyici (spectator)']];
 const SRV_DIFFICULTIES = [['peaceful', 'Barışçıl (peaceful)'], ['easy', 'Kolay (easy)'], ['normal', 'Normal (normal)'], ['hard', 'Zor (hard)']];
 
@@ -127,9 +134,13 @@ function upgradeServerVersionField() {
 function srvSoftwareHintHtml(f) {
   const info = SERVER_SOFTWARE_INFO[f.software] || SERVER_SOFTWARE_INFO.vanilla;
   let extra = '';
-  if (f.software === 'paper') extra = ' <b>Eklenti kurabilirsin:</b> sunucu kartındaki <b>Eklentiler</b> düğmesi. <b>Mod</b> istersen karttaki <b>Mod Ekle</b> düğmesi Fabric\'e geçiş seçeneği sunar.';
-  else if (f.software === 'fabric') extra = ' <b>Mod ekleyebilirsin:</b> sunucu kartındaki <b>Mod Ekle</b> düğmesi Modrinth mod tarayıcısını bu sunucu için açar.';
-  else extra = ' <b>Mod eklemek istersen:</b> sunucu kartındaki <b>Mod Ekle</b> düğmesiyle Fabric\'e geçebilirsin.';
+  if (f.software === 'paper') extra = ' <b>Eklenti kurabilirsin:</b> sunucu kartındaki <b>Eklentiler</b> düğmesi. <b>Mod</b> istersen karttaki <b>Mod Ekle</b> düğmesi Forge veya Fabric\'e geçiş seçeneği sunar.';
+  else if (f.software === 'fabric') extra = ' <b>Mod ekleyebilirsin:</b> sunucu kartındaki <b>Mod Ekle</b> düğmesi Modrinth mod tarayıcısını bu sunucu için açar. Fabric yalnızca Minecraft 1.14+ sürümlerini destekler.';
+  else if (f.software === 'forge') extra = ' <b>Mod ekleyebilirsin:</b> sunucu kartındaki <b>Mod Ekle</b> düğmesi Modrinth Forge mod tarayıcısını bu sunucu için açar; kendi .jar dosyanı da yükleyebilirsin.';
+  else extra = ' <b>Mod eklemek istersen:</b> sunucu kartındaki <b>Mod Ekle</b> düğmesiyle Forge veya Fabric\'e geçebilirsin.';
+  if (f.software === 'fabric' && !srvFabricSupported(f.version)) {
+    extra += ' <span style="color:var(--warn)"><b>Seçili sürüm (Minecraft ' + esc(f.version || '?') + ') Fabric tarafından desteklenmiyor;</b> Fabric 1.14 ve sonrası içindir. Bu sürümde modlu sunucu için <b>Forge</b>\'u seç.</span>';
+  }
   return ic(info.ic, 14) + ' <b>' + esc(info.name) + ':</b> ' + info.hint + extra;
 }
 function updateServerFormHints() {
@@ -163,7 +174,7 @@ function serverFormHtml(f) {
   const ramVals = (S.boot && S.boot.ram_values) || ['1G', '2G', '3G', '4G', '6G', '8G', '12G', '16G'];
   const sw = f.software || 'vanilla';
   const swOpts = Object.keys(SERVER_SOFTWARE_INFO).map((k) =>
-    '<option value="' + k + '"' + (sw === k ? ' selected' : '') + '>' + esc(SERVER_SOFTWARE_INFO[k].name) + (k === 'paper' ? ' (eklenti destekli)' : k === 'fabric' ? ' (modlu)' : '') + '</option>').join('');
+    '<option value="' + k + '"' + (sw === k ? ' selected' : '') + '>' + esc(SERVER_SOFTWARE_INFO[k].name) + (k === 'paper' ? ' (eklenti destekli)' : (k === 'fabric' || k === 'forge') ? ' (modlu)' : '') + '</option>').join('');
   const ramOpts = ramVals.includes(f.ram) ? ramVals : [f.ram].concat(ramVals);
   const ramSel = ramOpts.map((r) => '<option value="' + esc(r) + '"' + (f.ram === r ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
   const gmSel = SRV_GAMEMODES.map((g) => '<option value="' + g[0] + '"' + (f.gamemode === g[0] ? ' selected' : '') + '>' + esc(g[1]) + '</option>').join('');
@@ -214,7 +225,7 @@ function serverFormHtml(f) {
           '<span>Minecraft <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener">Son Kullanıcı Lisans Sözleşmesi\'ni (EULA)</a> kabul ediyorum. Sunucu dosyaları (<span class="mono">eula.txt</span>) buna göre hazırlanır; kabul etmeden sunucu başlatılamaz.</span></label>'
         : '') +
       (isEdit && f.directory ? '<div class="field"><label>Sunucu klasörü</label><div class="inline-form"><input class="input mono" value="' + esc(f.directory) + '" readonly><button type="button" class="btn ghost" data-action="open-srv-folder" data-id="' + esc(f.id) + '">' + ic('folder', 15) + ' Aç</button></div></div>' : '') +
-      noticeHtml('info', 'Sunucu dosyaları (Java, sunucu jar\'ı, kütüphaneler) ilk başlatmada otomatik indirilir; bu yüzden ilk açılış internet ve birkaç dakika gerektirebilir. Sunucu yalnızca bu bilgisayardan (<span class="mono">127.0.0.1</span>) erişilebilir; modemden port yönlendirme yapılmaz.') +
+      noticeHtml('info', 'Sunucu dosyaları (Java, sunucu jar\'ı / Forge yükleyicisi, kütüphaneler) ilk başlatmada otomatik indirilir; bu yüzden ilk açılış internet ve birkaç dakika gerektirebilir. Sunucu yalnızca bu bilgisayardan (<span class="mono">127.0.0.1</span>) erişilebilir; modemden port yönlendirme yapılmaz.') +
     '</div>';
   return '<div class="modal-backdrop" data-modal-backdrop><div class="modal medium" role="dialog" aria-modal="true">' +
     '<div class="modal-head"><div><h2 class="modal-title">' + ic('server', 20) + ' ' + esc(title) + '</h2><p class="modal-sub">' + sub + '</p></div>' +
@@ -274,6 +285,10 @@ async function saveServerForm() {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) { showServerFormError('Port 1024–65535 arasında bir sayı olmalı (varsayılan 25565).'); return; }
   if (!Number.isInteger(maxPlayers) || maxPlayers < 1 || maxPlayers > 200) { showServerFormError('En fazla oyuncu sayısı 1–200 arasında olmalı.'); return; }
   if (!f.id && !f.eula) { showServerFormError('Sunucuyu oluşturmak için Minecraft EULA\'yı kabul etmelisin (Mojang şartı).'); return; }
+  if ((f.software || 'vanilla') === 'fabric' && !srvFabricSupported(version)) {
+    showServerFormError('Fabric, Minecraft ' + version + ' sürümünü desteklemiyor (Fabric 1.14+). Bu sürümde modlu sunucu için Forge\'u seç.');
+    return;
+  }
   if (S.versions && S.versions.length && !S.versions.some((v) => v.id === version) && !f.id) {
     showServerFormError('"' + version + '" resmi Minecraft sürüm listesinde yok. Sürümü listeden seç.');
     return;
@@ -521,7 +536,7 @@ function openServerContent(serverId, type = 'plugin') {
   const s = srvById(serverId);
   if (!s || !s.local) { toast('Sunucu bulunamadı.', 'error', 3800); return; }
   if (type === 'plugin' && !s.plugin_capable) { toast('Eklentiler yalnızca Paper yazılımlı yerel sunucularda çalışır.', 'error', 3800); return; }
-  if (type === 'mod' && !s.supports_mods) { toast('Sunucu modları için sunucuyu Fabric olarak ayarla.', 'error', 3800); return; }
+  if (type === 'mod' && !s.supports_mods) { toast('Sunucu modları için sunucuyu Fabric veya Forge olarak ayarla.', 'error', 3800); return; }
   S.serverContent = serverId;
   if (type === 'plugin') S.pluginServer = serverId;
   S.contentType = type;
@@ -531,7 +546,7 @@ function openServerContent(serverId, type = 'plugin') {
 }
 function openServerPlugins(serverId) { openServerContent(serverId, 'plugin'); }
 
-/* Sunucu kartındaki "Mod Ekle": Fabric'te doğrudan mod tarayıcısı, Vanilla/Paper'da Fabric'e geçiş rehberi açar. */
+/* Sunucu kartındaki "Mod Ekle": Forge/Fabric'te doğrudan mod tarayıcısı, Vanilla/Paper'da Forge veya Fabric'e geçiş rehberi açar. */
 function openServerModGuide(serverId) {
   const s = srvById(serverId);
   if (!s || !s.local) { toast('Sunucu bulunamadı.', 'error', 3800); return; }
@@ -542,26 +557,41 @@ function openServerModGuide(serverId) {
   const st = s.state || 'stopped';
   const running = st === 'running' || st === 'starting' || st === 'stopping';
   const sw = s.software || 'vanilla';
-  const swLabel = s.software_label || (sw === 'paper' ? 'Paper' : 'Vanilla');
+  const swLabel = s.software_label || (SERVER_SOFTWARE_INFO[sw] ? SERVER_SOFTWARE_INFO[sw].name : 'Vanilla');
+  const fabOk = srvFabricSupported(s.version);
+  const runWarn = running ? '<div class="hint" style="color:var(--warn);margin-top:6px">Sunucu şu an ' + (st === 'running' ? 'çalışıyor' : 'meşgul') + '. Dönüştürmek için önce durdur.</div>' : '';
   const body =
     '<div class="upd-pop-lead">' + ic('info', 16) + '<span><b>' + esc(s.name || 'Sunucu') + '</b> şu an <b>' + esc(swLabel) + '</b> yazılımıyla çalışıyor (Minecraft ' + esc(s.version || '') + '). ' +
       (sw === 'paper'
-        ? 'Paper eklenti (plugin) çalıştırır; mod (Fabric / Forge / NeoForge) yükleyemez.'
+        ? 'Paper eklenti (plugin) çalıştırır; mod (Forge / Fabric / NeoForge) yükleyemez.'
         : 'Vanilla yalnızca resmi Mojang sunucusudur; ne mod ne de eklenti yükleyebilir.') +
-      ' Mod eklemek için sunucunun <b>Fabric</b> yazılımıyla çalışması gerekir.</span></div>' +
+      ' Mod eklemek için sunucunun <b>Forge</b> veya <b>Fabric</b> yazılımıyla çalışması gerekir.</span></div>' +
     '<div class="mod-guide-opts">' +
+      '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('wrench', 19) + '</div><div class="mgo-info">' +
+        '<div class="mgo-title">Bu sunucuyu Forge\'a dönüştür <span class="badge accent">1.12.2 dâhil</span></div>' +
+        '<div class="mgo-desc">Sunucu yazılımı Forge olarak değiştirilir; dünya dosyaların, ayarların ve veri paketlerin korunur.' +
+          (sw === 'paper' ? ' Paper eklentileri Forge\'da çalışmaz.' : '') +
+          ' İlk başlatmada resmi Forge yükleyicisi indirilip sunucu klasörüne kurulur; ardından Modrinth\'ten Forge modu ekleyebilir veya kendi .jar dosyanı yükleyebilirsin.</div>' +
+        runWarn +
+        '<div style="margin-top:9px"><button class="btn primary sm" data-action="srv-convert-forge" data-id="' + esc(s.id) + '"' + (running ? ' disabled' : '') + '>' + ic('wrench', 14) + ' Forge\'a geç ve mod ekle</button></div>' +
+      '</div></div>' +
       '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('sparkles', 19) + '</div><div class="mgo-info">' +
-        '<div class="mgo-title">Bu sunucuyu Fabric\'e dönüştür <span class="badge purple">Önerilen</span></div>' +
+        '<div class="mgo-title">Bu sunucuyu Fabric\'e dönüştür <span class="badge purple">1.14+</span></div>' +
         '<div class="mgo-desc">Sunucu yazılımı Fabric olarak değiştirilir; dünya dosyaların, ayarların ve veri paketlerin korunur.' +
           (sw === 'paper' ? ' Paper eklentileri Fabric\'te çalışmaz.' : '') +
-          ' İlk başlatmada Fabric Server Launcher ve uyumlu sunucu jar\'ı otomatik indirilir; ardından mod ekleyebilirsin.</div>' +
-        (running ? '<div class="hint" style="color:var(--warn);margin-top:6px">Sunucu şu an ' + (st === 'running' ? 'çalışıyor' : 'meşgul') + '. Dönüştürmek için önce durdur.</div>' : '') +
-        '<div style="margin-top:9px"><button class="btn primary sm" data-action="srv-convert-fabric" data-id="' + esc(s.id) + '"' + (running ? ' disabled' : '') + '>' + ic('sparkles', 14) + ' Fabric\'e geç ve mod ekle</button></div>' +
+          ' İlk başlatmada Fabric Server Launcher ve uyumlu sunucu jar\'ı otomatik indirilir; ardından mod ekleyebilirsin.' +
+          (fabOk ? '' : '<div class="hint" style="color:var(--warn);margin-top:6px">Fabric, Minecraft ' + esc(s.version || '') + ' sürümünü desteklemiyor (Fabric 1.14 ve sonrası içindir). Bu sürüm için Forge\'u kullan.</div>') +
+        '</div>' +
+        runWarn +
+        '<div style="margin-top:9px"><button class="btn ' + (fabOk ? 'soft' : 'ghost') + ' sm" data-action="srv-convert-fabric" data-id="' + esc(s.id) + '"' + ((running || !fabOk) ? ' disabled' : '') + '>' + ic('sparkles', 14) + ' Fabric\'e geç ve mod ekle</button></div>' +
       '</div></div>' +
       '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('plus', 19) + '</div><div class="mgo-info">' +
-        '<div class="mgo-title">Yeni bir Fabric sunucu oluştur</div>' +
-        '<div class="mgo-desc">Mevcut sunucuya dokunmadan, aynı Minecraft sürümüyle modlu ikinci bir yerel sunucu kur. İki sunucu farklı portlarda birlikte durabilir.</div>' +
-        '<div style="margin-top:9px"><button class="btn soft sm" data-action="srv-new" data-software="fabric">' + ic('plus', 14) + ' Fabric sunucu oluştur</button></div>' +
+        '<div class="mgo-title">Yeni bir modlu sunucu oluştur</div>' +
+        '<div class="mgo-desc">Mevcut sunucuya dokunmadan, aynı Minecraft sürümüyle Forge veya Fabric yazılımlı ikinci bir yerel sunucu kur. İki sunucu farklı portlarda birlikte durabilir.</div>' +
+        '<div class="pill-group" style="margin-top:9px">' +
+          '<button class="btn soft sm" data-action="srv-new" data-software="forge">' + ic('wrench', 14) + ' Forge sunucu oluştur</button>' +
+          '<button class="btn soft sm" data-action="srv-new" data-software="fabric"' + (fabOk ? '' : ' disabled title="Fabric Minecraft 1.14 ve sonrasını destekler"') + '>' + ic('sparkles', 14) + ' Fabric sunucu oluştur</button>' +
+        '</div>' +
       '</div></div>' +
       (sw === 'paper'
         ? '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('puzzle', 19) + '</div><div class="mgo-info">' +
@@ -573,11 +603,40 @@ function openServerModGuide(serverId) {
     '</div>';
   openModalShell({
     kind: 'servermodguide',
-    title: 'Mod eklemek için Fabric gerekli',
+    title: 'Mod eklemek için Forge veya Fabric gerekli',
     sub: esc(s.name || 'Sunucu') + ' · ' + esc(swLabel) + ' · Minecraft ' + esc(s.version || ''),
     body: body,
     foot: '<button class="btn ghost" data-action="close-modal">Kapat</button>',
     cls: 'medium',
+  });
+}
+
+/* Vanilla/Paper sunucuyu (durmuşken) Forge'a dönüştürür ve ardından mod tarayıcısını açar. */
+function serverConvertToForge(serverId) {
+  const s = srvById(serverId);
+  if (!s || !s.local) { toast('Sunucu bulunamadı.', 'error', 3800); return; }
+  const st = s.state || 'stopped';
+  if (st === 'running' || st === 'starting' || st === 'stopping') {
+    toast('Sunucu çalışırken veya başlatılırken yazılım değiştirilemez. Önce sunucuyu durdur.', 'error', 4200);
+    return;
+  }
+  const swLabel = s.software_label || 'Vanilla';
+  openConfirm({
+    title: (s.name || 'Sunucu') + ' Forge\'a dönüştürülsün mü?',
+    html: '<b>' + esc(s.name || 'Sunucu') + '</b> sunucusunun yazılımı <b>' + esc(swLabel) + '</b> → <b>Forge</b> olarak değiştirilecek. ' +
+      'Dünya dosyaların, ayarların ve veri paketlerin korunur.' +
+      (s.software === 'paper' ? ' Paper eklentileri Forge\'da çalışmaz; istersen <span class="mono">plugins/</span> klasöründen kaldırabilirsin.' : '') +
+      ' İlk başlatmada resmi Forge yükleyicisi indirilip sunucu klasörüne kurulur. Devam edilsin mi?',
+    okText: 'Forge\'a geç ve mod ekle',
+    cancelText: 'Vazgeç',
+    onOk: async () => {
+      await api('/api/servers/update', { body: { id: s.id, software: 'forge' } });
+      await refreshBoot(false);
+      rerenderAfterServerChange();
+      notify((s.name || 'Sunucu') + ' Forge\'a dönüştürüldü. Artık Forge modu ekleyebilirsin.', 'success', 4200);
+      setTimeout(() => { if (!S.modalKind) openModBrowser({ type: 'mod', server: s.id, context: true }); }, 90);
+      return true;
+    },
   });
 }
 
@@ -588,6 +647,10 @@ function serverConvertToFabric(serverId) {
   const st = s.state || 'stopped';
   if (st === 'running' || st === 'starting' || st === 'stopping') {
     toast('Sunucu çalışırken veya başlatılırken yazılım değiştirilemez. Önce sunucuyu durdur.', 'error', 4200);
+    return;
+  }
+  if (!srvFabricSupported(s.version)) {
+    toast('Fabric, Minecraft ' + (s.version || '') + ' sürümünü desteklemiyor (Fabric 1.14 ve sonrası içindir). Bu sürüm için Forge\'u kullan.', 'error', 4600);
     return;
   }
   const swLabel = s.software_label || 'Vanilla';

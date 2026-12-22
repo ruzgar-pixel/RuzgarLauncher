@@ -54,6 +54,7 @@ const ICONS = {
   heart: '<path d="M12 20s-7-4.4-9.2-8.4C1.2 8.5 3 5 6.4 5c2 0 3.5 1.1 4.6 2.6C12.1 6.1 13.6 5 15.6 5 19 5 20.8 8.5 21.2 11.6 19 15.6 12 20 12 20z"/>',
   login: '<path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
   logout: '<path d="M14 7l5 5-5 5"/><path d="M19 12H9"/><path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
 };
 
 function ic(name, size = 18) {
@@ -1272,7 +1273,7 @@ async function startContentInstall(projectId, versionId, btnEl, opts = {}) {
     const srvId = opts.server || effectiveContentServer(type);
     if (!srvId) {
       if (type === 'plugin') toast('Eklentiler için önce Paper yazılımlı bir yerel sunucu oluştur.', 'error', 4200);
-      else if (type === 'mod') toast('Sunucu modları için Fabric yazılımlı bir yerel sunucu gerekir.', 'error', 4200);
+      else if (type === 'mod') toast('Sunucu modları için Fabric veya Forge yazılımlı bir yerel sunucu gerekir.', 'error', 4200);
       else toast('Hedef sunucu bulunamadı.', 'error', 3800);
       return;
     }
