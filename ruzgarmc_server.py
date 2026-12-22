@@ -3018,10 +3018,13 @@ class App:
             return {"ok": False, "opened": True,
                     "message": "Otomatik kurulum yalnızca Windows'ta destekleniyor. Sürüm sayfası açıldı."}
         script = updates / "install_update.cmd"
+        # RuzgarMC.exe (PyInstaller onefile: ust surec + alt surec) Edge arayuzunden ayri calisir;
+        # kurulum baslamadan once kalinti surecleri sonlandir, kurulumu da zorla kapatmaya zorla.
         script.write_text(
             "@echo off\r\n"
             "ping -n 3 127.0.0.1 >nul\r\n"
-            'start "" "%s" /SILENT /CLOSEAPPLICATIONS /NORESTART\r\n' % str(target),
+            "taskkill /F /IM RuzgarMC.exe >nul 2>&1\r\n"
+            'start "" "%s" /SILENT /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /NORESTART\r\n' % str(target),
             encoding="utf-8")
         flags = 0
         if engine.IS_WIN:

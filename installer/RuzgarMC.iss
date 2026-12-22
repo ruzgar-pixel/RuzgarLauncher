@@ -34,7 +34,9 @@ UninstallDisplayName={#AppName}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+; RuzgarMC.exe arka planda calisan bir backend sureci oldugu icin (arayuz Edge penceresinde)
+; Restart Manager pencereyi kibarca kapatamaz; force ile kurulum once RuzgarMC'yi sonlandirir.
+CloseApplications=force
 RestartApplications=no
 SetupLogging=yes
 VersionInfoVersion={#AppVersion}
