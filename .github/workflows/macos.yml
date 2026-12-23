@@ -17,6 +17,7 @@ on:
         type: choice
         options:
           - all
+          - universal
           - arm64
           - x86_64
 
@@ -34,7 +35,9 @@ jobs:
         shell: bash
         run: |
           arch="${{ inputs.arch }}"
-          if [[ "$arch" == "arm64" ]]; then
+          if [[ "$arch" == "universal" ]]; then
+            echo 'matrix={"include":[{"runner":"macos-15-intel","arch":"arm64","target_arch":"universal2"}]}' >> "$GITHUB_OUTPUT"
+          elif [[ "$arch" == "arm64" ]]; then
             echo 'matrix={"include":[{"runner":"macos-26","arch":"arm64"}]}' >> "$GITHUB_OUTPUT"
           elif [[ "$arch" == "x86_64" ]]; then
             echo 'matrix={"include":[{"runner":"macos-15-intel","arch":"x86_64"}]}' >> "$GITHUB_OUTPUT"
@@ -52,6 +55,7 @@ jobs:
     env:
       PYTHONUTF8: "1"
       PYTHONIOENCODING: "utf-8"
+      RUZGAR_TARGET_ARCH: ${{ matrix.target_arch }}
     steps:
       - name: Depoyu al
         uses: actions/checkout@v4
@@ -79,9 +83,12 @@ jobs:
             ver="$(python -c 'import ruzgarmc_engine as e; print(e.VERSION)')"
           fi
           arch="$(uname -m)"
+          if [[ "${{ matrix.target_arch }}" == "universal2" ]]; then
+            arch="arm64"
+          fi
           echo "version=$ver" >> "$GITHUB_OUTPUT"
           echo "arch=$arch" >> "$GITHUB_OUTPUT"
-          echo "Sürüm: $ver | Mimari: $arch"
+          echo "Sürüm: $ver | Mimari: $arch | Hedef: ${{ matrix.target_arch }}"
 
       - name: macOS ikonu üret (.icns)
         shell: bash
@@ -115,6 +122,11 @@ jobs:
           codesign --verify --deep --strict --verbose=2 dist/RuzgarMC.app
           plutil -p dist/RuzgarMC.app/Contents/Info.plist | head -30
           file dist/RuzgarMC.app/Contents/MacOS/RuzgarMC
+          if [[ "${{ matrix.target_arch }}" == "universal2" ]]; then
+            lipo -archs dist/RuzgarMC.app/Contents/MacOS/RuzgarMC
+            lipo -archs dist/RuzgarMC.app/Contents/MacOS/RuzgarMC | grep -q arm64
+            lipo -archs dist/RuzgarMC.app/Contents/MacOS/RuzgarMC | grep -q x86_64
+          fi
 
       - name: Zip paketi oluştur
         shell: bash

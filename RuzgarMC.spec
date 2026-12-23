@@ -4,12 +4,15 @@
 #   macOS   : RuzgarMC.app paketi (Python gerekmez, imzasız/ad-hoc)
 # Kullanım: pyinstaller --noconfirm RuzgarMC.spec
 
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).resolve()
 IS_MAC = sys.platform == "darwin"
 ICON = ROOT / "installer" / ("RuzgarMC.icns" if IS_MAC else "RuzgarMC.ico")
+# macOS: RUZGAR_TARGET_ARCH=universal2 ile Intel runner'da hem arm64 hem x86_64 dilimi üretilir.
+TARGET_ARCH = os.environ.get("RUZGAR_TARGET_ARCH") or None
 
 a = Analysis(
     [str(ROOT / "ruzgarmc.py")],
@@ -44,7 +47,7 @@ if IS_MAC:
         console=False,
         disable_windowed_traceback=False,
         argv_emulation=False,
-        target_arch=None,
+        target_arch=TARGET_ARCH,
         codesign_identity=None,
         entitlements_file=None,
     )
