@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 MODRINTH_API = "https://api.modrinth.com/v2"
-USER_AGENT = "RuzgarMC/2.4.1 (local Minecraft launcher)"
+USER_AGENT = "RuzgarMC/2.4.2 (local Minecraft launcher)"
 
 MODRINTH_LOADER = {
     "fabric": "fabric",

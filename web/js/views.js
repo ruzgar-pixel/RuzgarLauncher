@@ -471,6 +471,7 @@ function serverActionsHtml(s) {
   const escId = esc(s.id);
   if (!s.local) {
     return '<button class="btn soft sm" data-action="join-server" data-address="' + esc(s.address) + '">' + ic('play', 13) + ' Katıl</button>' +
+      '<button class="btn ghost sm" data-action="srv-remote-mods" data-id="' + escId + '" title="Bu uzak sunucuya katılırken kullanılacak istemci modlarını seçili örneğe kur. Uzak sunucuya dosya yüklenemez.">' + ic('puzzle', 14) + ' İstemci Modları</button>' +
       '<button class="row-icon-btn" data-action="server-copy" data-address="' + esc(s.address) + '" title="Adresi kopyala">' + ic('copy', 15) + '</button>' +
       '<button class="row-icon-btn" data-action="server-edit" data-id="' + escId + '" title="Sunucuyu düzenle">' + ic('edit', 15) + '</button>' +
       '<button class="row-icon-btn" data-action="server-remove" data-id="' + escId + '" title="Sunucuyu sil">' + ic('trash', 15) + '</button>';
@@ -651,7 +652,7 @@ function renderServers() {
   const inst = curInst();
   const head = '<div class="page-head"><div><h1 class="page-title">Sunucular</h1>' +
     '<p class="page-sub">Kendi Minecraft sunucunu bu bilgisayarda kurup yönet (Vanilla, Paper, Fabric veya Forge), mod ya da eklenti ekle; istersen uzak sunucu adreslerini kaydet.</p></div>' +
-    '<div class="head-actions"><button class="btn primary" data-action="srv-new">' + ic('plus', 15) + ' Yerel sunucu oluştur</button></div></div>';
+    '<div class="head-actions"><button class="btn ghost" data-action="smp-guide">' + ic('info', 15) + ' SMP nasıl açılır?</button><button class="btn primary" data-action="srv-new">' + ic('plus', 15) + ' Yerel sunucu oluştur</button></div></div>';
 
   const localSection = '<div class="sec-title">' + ic('server', 17) + ' Yerel sunucular <span class="badge gray">' + locals.length + '</span>' +
     '<span class="spacer"></span><span class="cc-hint">Sunucu bu bilgisayarda arka planda çalışır; sekme kapansa da oyun açıkken yanıt verir.</span></div>' +
@@ -667,7 +668,7 @@ function renderServers() {
       '<div class="field"><label>Sunucu adı</label><input class="input" id="srvName" placeholder="Ruzgar SMP" maxlength="30" autocomplete="off"></div>' +
       '<div class="field"><label>Sunucu adresi</label><input class="input" id="srvAddr" placeholder="play.ruzgarmc.com" maxlength="120" autocomplete="off" spellcheck="false"></div>' +
       '<button class="btn soft" data-action="server-add">' + ic('plus', 15) + ' Sunucu ekle</button></div>' +
-      '<div class="hint" style="margin-top:8px">Kaydettiğin uzak sunuculara Sunucular sayfasından veya ana sayfadaki hızlı bağlantı alanından katılabilirsin.</div></div></div>';
+      '<div class="hint" style="margin-top:8px">Buraya yalnızca <b>bağlanmak</b> istediğin uzak sunucuların adresini kaydedersin (ör. arkadaşının sunucusu, Hypixel). Kendi SMP\'ni açmak için üstteki <b>Yerel sunucu oluştur</b> ile sunucuyu bu bilgisayarda başlat; arkadaşların aynı ağdaysa <span class="mono">IP:25565</span>, uzaktaysa Radmin VPN / ZeroTier / Tailscale adresinle bağlanır. Uzak sunucuya mod yüklenemez; modlu bir sunucuya katılırken karttaki <b>İstemci Modları</b> seçili örneğe mod kurar.</div></div></div>';
 
   const remoteSection = remotes.length
     ? '<div class="sec-title" style="margin-top:22px">' + ic('globe', 17) + ' Uzak sunucular <span class="badge gray">' + remotes.length + '</span></div>' +
@@ -676,7 +677,7 @@ function renderServers() {
   const note = '<div style="margin-top:16px">' + noticeHtml('info',
     'Katıl butonu seçili örneği (<b>' + esc(inst ? inst.name + ' · ' + inst.version : 'örnek yok') + '</b>) doğrudan sunucuya bağlanacak şekilde başlatır. ' +
     'Modern sürümlerde Quick Play, eski sürümlerde --server parametresi kullanılır. Yerel sunucular varsayılan olarak <b>offline modda</b> (online-mode=false) oluşturulur; ' +
-    'orijinal hesap zorunluluğu için sunucu ayarlarından online modu açabilirsin. <b>Mod ekleme:</b> her yerel sunucu kartındaki <b>Mod Ekle</b> düğmesi Forge ve Fabric sunucularda Modrinth mod tarayıcısını açar; Vanilla ve Paper sunucularda mod yüklenemeyeceğini söyleyip Forge veya Fabric\'e geçiş ya da yeni modlu sunucu seçeneği sunar (Fabric 1.14+ içindir; 1.12.2 dâhil eski sürümler için Forge kullanılır). ' +
+    'orijinal hesap zorunluluğu için sunucu ayarlarından online modu açabilirsin. <b>Mod ekleme:</b> her yerel sunucu kartındaki <b>Mod Ekle</b> düğmesi Forge ve Fabric sunucularda Modrinth mod tarayıcısını açar; Vanilla ve Paper sunucularda mod yüklenemeyeceğini söyleyip Forge veya Fabric\'e geçiş ya da yeni modlu sunucu seçeneği sunar (Fabric 1.14+ içindir; 1.12.2 dâhil eski sürümler için Forge kullanılır). Uzak sunucu kartlarındaki <b>İstemci Modları</b> düğmesi yalnızca seçili örneğe istemci modu kurar; uzak sunucuya dosya yüklenemez. ' +
     'Yerel sunucu yönetimi masaüstü (Windows / macOS) sürümündedir; Android ve iOS beta sürümlerinde sunucu barındırma yoktur.') + '</div>';
   return head + localSection + '<div style="margin-top:18px">' + remoteForm + '</div>' + remoteSection + note;
 }

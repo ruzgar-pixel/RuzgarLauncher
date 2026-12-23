@@ -439,6 +439,8 @@ function handleAction(action, el, ev) {
     case 'srv-plugins': openServerContent(ds.id, 'plugin'); return;
     case 'srv-content': openServerContent(ds.id, ds.type || 'plugin'); return;
     case 'srv-add-mod': openServerModGuide(ds.id); return;
+    case 'srv-remote-mods': openRemoteClientMods(ds.id); return;
+    case 'smp-guide': openSmpGuide(); return;
     case 'srv-convert-forge': serverConvertToForge(ds.id); return;
     case 'srv-convert-fabric': serverConvertToFabric(ds.id); return;
     case 'srv-delete': serverDelete(ds.id); return;

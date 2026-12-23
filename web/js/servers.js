@@ -672,3 +672,45 @@ function serverConvertToFabric(serverId) {
     },
   });
 }
+
+/* Uzak sunucu kartındaki "İstemci Modları": uzak sunucuya dosya yüklenemez;
+   burada kurulan modlar sunucuya katılırken kullanılacak seçili örneğe (istemci) kurulur. */
+function openRemoteClientMods(serverId) {
+  const s = srvById(serverId);
+  if (!s || s.local) { toast('Uzak sunucu bulunamadı.', 'error', 3800); return; }
+  openModBrowser({ type: 'mod', remoteName: s.name || s.address || 'Uzak sunucu' });
+}
+
+/* Sunucular sayfasındaki "SMP nasıl açılır?" rehberi: yerel sunucu + arkadaş bağlantısı + mod/güvenlik. */
+function openSmpGuide() {
+  const inst = curInst();
+  const body =
+    '<div class="upd-pop-lead">' + ic('info', 16) + '<span>RuzgarMC\'deki <b>uzak sunucu</b> kaydı yalnızca adres defteridir; SMP\'ni kendi bilgisayarında <b>yerel sunucu</b> olarak açarsın. Arkadaşların aynı ağdaysa doğrudan, uzaktaysa sanal LAN (Radmin VPN / ZeroTier / Tailscale) ile bağlanır.</span></div>' +
+    '<div class="mod-guide-opts">' +
+      '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('server', 19) + '</div><div class="mgo-info">' +
+        '<div class="mgo-title">1. Sunucuyu oluştur ve başlat</div>' +
+        '<div class="mgo-desc"><b>Yerel sunucu oluştur</b> → sürüm (ör. 1.12.2), yazılım (modlu için <b>Forge</b> / <b>Fabric</b>, eklenti için Paper, modsuz için Vanilla) ve port 25565. Oluştur → <b>Başlat</b>. İlk açılışta Java ve sunucu dosyaları otomatik iner; kartta <b>Çalışıyor</b> yazınca hazır.</div>' +
+      '</div></div>' +
+      '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('puzzle', 19) + '</div><div class="mgo-info">' +
+        '<div class="mgo-title">2. Modları ekle (sunucu + istemci)</div>' +
+        '<div class="mgo-desc">Sunucu kartında <b>Mod Ekle</b> → Modrinth\'ten kur veya <b>Modlar → .jar yükle</b> ile kendi dosyanı koy (Modrinth dışı modlar için). Arkadaşın da RuzgarMC\'de aynı Minecraft + Forge/Fabric sürümüyle örnek açıp <b>Modlar</b> sayfasından aynı modları kurmalı.</div>' +
+      '</div></div>' +
+      '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('globe', 19) + '</div><div class="mgo-info">' +
+        '<div class="mgo-title">3. Arkadaşını bağla</div>' +
+        '<div class="mgo-desc"><b>Aynı Wi-Fi:</b> <span class="mono">cmd → ipconfig</span> ile IPv4 adresini bul (ör. <span class="mono">192.168.1.34</span>); arkadaşın <span class="mono">192.168.1.34:25565</span> ile bağlanır. Windows güvenlik duvarı sorarsa özel ağlarda izin ver.<br>' +
+        '<b>Farklı şehir:</b> İkiniz de Radmin VPN / ZeroTier / Tailscale kurup aynı ağa katılın; arkadaşın senin sanal IP\'nle <span class="mono">26.x.x.x:25565</span> gibi bağlanır. Alternatif: modemden 25565 TCP port yönlendirme (CGNAT varsa çalışmaz).</div>' +
+      '</div></div>' +
+      '<div class="mod-guide-opt"><div class="mgo-ic">' + ic('shield', 19) + '</div><div class="mgo-info">' +
+        '<div class="mgo-title">4. Güvenlik ve uzak sunucular</div>' +
+        '<div class="mgo-desc">RuzgarMC hesapları offline çalışır; sunucuda <b>online mod kapalı</b> olmalı. Yabancı girmesin diye sunucu ayarlarından <b>Beyaz liste</b> aç, Konsol\'dan <span class="mono">whitelist add &lt;arkadaşın-nick&gt;</span> yaz. Uzak sunucu kartındaki <b>İstemci Modları</b> yalnızca seçili örneğe istemci modu kurar; uzak sunucuya dosya yüklenemez (hosting kullanıyorsan modu panelden kur).</div>' +
+      '</div></div>' +
+    '</div>';
+  openModalShell({
+    kind: 'smpguide',
+    title: 'SMP nasıl açılır?',
+    sub: inst ? ('Seçili örnek: ' + esc(inst.name + ' · ' + inst.version + (inst.loader_label ? ' · ' + inst.loader_label : ''))) : 'Henüz örnek seçili değil',
+    body: body,
+    foot: '<button class="btn ghost" data-action="close-modal">Kapat</button><button class="btn primary" data-action="srv-new">' + ic('plus', 14) + ' Yerel sunucu oluştur</button>',
+    cls: 'medium',
+  });
+}

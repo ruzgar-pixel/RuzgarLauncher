@@ -73,6 +73,10 @@ function mbCardBadge(st) {
 }
 function mbSubHtml(st) {
   const t = st.type;
+  if (t === 'mod' && st.remoteName && !st.serverId) {
+    return '<b>' + esc(st.remoteName) + '</b> uzak sunucusuna katılırken kullanılacak istemci modları · Seçili örnek: <b>' + esc(st.targetName) + '</b> · Minecraft ' + esc(st.mc) + ' · ' + esc(st.loaderLabel || 'Vanilla') +
+      ' — modlar seçili örneğin <span class="mono">mods/</span> klasörüne kurulur.';
+  }
   if (t === 'plugin') {
     return '<b>' + esc(st.targetName) + '</b> · Paper ' + esc(st.mc) +
       ' — yalnızca bu sunucu sürümüne uygun eklentiler listelenir; zorunlu bağımlılıklar otomatik kurulur.';
@@ -146,6 +150,7 @@ function openModBrowser(opts = {}) {
     };
   }
   st.query = opts.query || '';
+  st.remoteName = (type === 'mod' && !st.serverId) ? (opts.remoteName || '') : '';
   st.index = 'relevance'; st.limit = 24;
   st.hits = []; st.total = 0; st.loading = false; st.error = null; st.reqSeq = 0;
   st.detail = null; st.detailId = null; st.detailLoading = false; st.detailError = null;
@@ -168,6 +173,11 @@ function renderModBrowserModal() {
         '<h2>' + ic(meta.icon, 21) + ' ' + esc(meta.title) + '</h2>' +
         '<p>' + mbSubHtml(st) + '</p></div>' +
         '<button class="modal-close" data-action="close-modal" title="Kapat">' + ic('x', 18) + '</button></div>' +
+      (st.remoteName && !st.serverId
+        ? '<div style="padding:0 24px 12px;flex:none">' + noticeHtml('warn',
+            'Uzak sunucuya dosya yüklenemez. Burada kurduğun modlar <b>seçili örneğe (istemci)</b> kurulur; sunucuya girebilmek için sunucuda da aynı Minecraft sürümü, yükleyici ve modlar olmalı. Gereken mod listesini sunucu sahibinden al. ' +
+            'Seçili örnek: <b>' + esc(st.targetName) + '</b> (Minecraft ' + esc(st.mc) + ' · ' + esc(st.loaderLabel || 'Vanilla') + '). Sunucunun sürümü farklıysa önce doğru sürüm ve yükleyiciyle bir örnek oluştur veya seç.') + '</div>'
+        : '') +
       '<div class="mb-filters ' + (st.detail || st.detailLoading || st.detailError ? 'hidden' : '') + '" id="mbFilters">' +
         '<div class="mb-search-box">' + ic('search', 16) +
           '<input class="input" id="mbQuery" data-input="mb-query" value="' + esc(st.query) + '" placeholder="' + esc(meta.placeholder) + '" autocomplete="off" spellcheck="false"></div>' +
