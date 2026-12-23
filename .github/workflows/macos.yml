@@ -46,7 +46,7 @@ jobs:
           elif [[ "$arch" == "x86_64" ]]; then
             echo 'matrix={"include":[{"runner":"macos-15-intel","arch":"x86_64"}]}' >> "$GITHUB_OUTPUT"
           else
-            echo 'matrix={"include":[{"runner":"macos-15-intel","arch":"x86_64"},{"runner":"macos-26","arch":"arm64"}]}' >> "$GITHUB_OUTPUT"
+            echo 'matrix={"include":[{"runner":"macos-15-intel","arch":"x86_64"},{"runner":"macos-15-intel","arch":"arm64","target_arch":"universal2"}]}' >> "$GITHUB_OUTPUT"
           fi
 
   macos:
