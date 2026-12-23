@@ -59,7 +59,7 @@ python ruzgarmc.py
 
 Paket **imzasız** (ad-hoc) olduğu için ilk açılışta macOS "geliştirici doğrulanamadı" uyarısı verebilir. `RuzgarMC.app`'e sağ tık → **Aç** → **Aç** de ya da Terminal'de `xattr -dr com.apple.quarantine /Applications/RuzgarMC.app` çalıştır. Başlatıcı sistemdeki Chrome, Edge, Chromium veya Brave tarayıcılarından birini çerçevesiz uygulama penceresi olarak açar; hiçbiri yoksa varsayılan tarayıcıda sekme açar. Oyun klasörü `~/.ruzgarmc` altında tutulur.
 
-macOS paketi `.github/workflows/macos.yml` ile GitHub Actions'ın `macos-15` (arm64) ve `macos-15-intel` (x86_64) runner'larında derlenir; `RuzgarMC.spec` aynı kaynaktan Windows'ta `RuzgarMC.exe`, macOS'te `RuzgarMC.app` üretir.
+macOS paketi `.github/workflows/macos.yml` ile GitHub Actions'ın `macos-26` (arm64) ve `macos-15-intel` (x86_64) runner'larında derlenir; `RuzgarMC.spec` aynı kaynaktan Windows'ta `RuzgarMC.exe`, macOS'te `RuzgarMC.app` üretir.
 
 ### Linux / macOS (kaynak koddan)
 
@@ -237,7 +237,7 @@ git tag v2.0.0
 git push origin v2.0.0
 ```
 
-`v` ile başlayan bir etiket gönderdiğinde **`.github/workflows/release.yml`** otomatik çalışır (Windows runner): `RuzgarMC.exe` (PyInstaller) → `RuzgarMC-Setup-<sürüm>.exe` (Inno Setup) ve `RuzgarMC-Portable-<sürüm>.zip` üretilip GitHub Releases sayfasına yükler. Aynı etiket **`.github/workflows/macos.yml`** akışını da tetikler: `macos-15` ve `macos-15-intel` runner'larında sırasıyla `RuzgarMC-macOS-arm64-<sürüm>.zip` ve `RuzgarMC-macOS-x86_64-<sürüm>.zip` (imzasız `RuzgarMC.app`) üretilip Releases'e eklenir. Yeni sürümler için sürüm numarasını (`ruzgarmc_engine.py` içindeki `VERSION`) güncelleyip yeni etiket gönder: `v2.0.1`, `v2.4.2` …
+`v` ile başlayan bir etiket gönderdiğinde **`.github/workflows/release.yml`** otomatik çalışır (Windows runner): `RuzgarMC.exe` (PyInstaller) → `RuzgarMC-Setup-<sürüm>.exe` (Inno Setup) ve `RuzgarMC-Portable-<sürüm>.zip` üretilip GitHub Releases sayfasına yükler. Aynı etiket **`.github/workflows/macos.yml`** akışını da tetikler: `macos-26` (arm64) ve `macos-15-intel` (x86_64) runner'larında sırasıyla `RuzgarMC-macOS-arm64-<sürüm>.zip` ve `RuzgarMC-macOS-x86_64-<sürüm>.zip` (imzasız `RuzgarMC.app`) üretilip Releases'e eklenir. Yeni sürümler için sürüm numarasını (`ruzgarmc_engine.py` içindeki `VERSION`) güncelleyip yeni etiket gönder: `v2.0.1`, `v2.4.2` …
 
 Kurulum dosyasını kendi bilgisayarında üretmek için (Windows, Python + Inno Setup 6 kurulu olmalı):
 
