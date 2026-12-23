@@ -10,6 +10,10 @@ on:
         description: "Etiket (örn. v2.4.2); boşsa mevcut ref kullanılır"
         required: false
         default: ""
+      ref:
+        description: "Derlenecek kaynak ref (boşsa etiket/mevcut ref)"
+        required: false
+        default: ""
       arch:
         description: "Hangi mimari derlensin"
         required: false
@@ -60,7 +64,7 @@ jobs:
       - name: Depoyu al
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ inputs.ref || inputs.tag || github.ref }}
 
       - name: Python kur
         uses: actions/setup-python@v5
